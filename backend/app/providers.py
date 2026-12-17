@@ -20,6 +20,19 @@ from app.config import Settings, load_settings
 ANTHROPIC_MAX_TOKENS = 16000
 
 
+class ProviderError(Exception):
+    """The model provider could not be reached, timed out, or rejected the request."""
+
+
+# every SDK failure (connection, timeout, auth, any error status) derives from APIError
+_SDK_ERRORS = (openai.APIError, anthropic.APIError)
+
+
+def _provider_error(error: Exception) -> ProviderError:
+    # only the class name: SDK messages can echo keys or URLs; the cause keeps the details
+    return ProviderError(type(error).__name__)
+
+
 @cache
 def _settings() -> Settings:
     return load_settings()
@@ -53,26 +66,41 @@ def embed(texts: list[str]) -> list[list[float]]:
 def stream_answer(system: str, user: str) -> Iterator[str]:
     """Yield the model's answer as text fragments, as they arrive."""
     s = _settings()
-    if s.llm_provider == "anthropic":
-        with _llm_anthropic().messages.stream(
-            model=s.llm_model,
-            max_tokens=ANTHROPIC_MAX_TOKENS,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-        ) as stream:
-            yield from stream.text_stream
-        return
+    try:
+        if s.llm_provider == "anthropic":
+            with _llm_anthropic().messages.stream(
+                model=s.llm_model,
+                max_tokens=ANTHROPIC_MAX_TOKENS,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+            ) as stream:
+                yield from stream.text_stream
+            return
 
-    chunks = _llm_openai().chat.completions.create(
-        model=s.llm_model,
-        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-        stream=True,
-    )
-    for chunk in chunks:
-        if chunk.choices and chunk.choices[0].delta.content:
-            yield chunk.choices[0].delta.content
+        chunks = _llm_openai().chat.completions.create(
+            model=s.llm_model,
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+            stream=True,
+        )
+        for chunk in chunks:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+    except _SDK_ERRORS as error:
+        raise _provider_error(error) from error
 
 
 def complete(system: str, user: str) -> str:
     """The model's full answer as one string (used for question rewriting)."""
-    return "".join(stream_answer(system, user))
+    s = _settings()
+    if s.llm_provider != "anthropic":
+        return "".join(stream_answer(system, user))
+    try:
+        message = _llm_anthropic().messages.create(
+            model=s.llm_model,
+            max_tokens=ANTHROPIC_MAX_TOKENS,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+        )
+    except _SDK_ERRORS as error:
+        raise _provider_error(error) from error
+    return "".join(block.text for block in message.content if block.type == "text")

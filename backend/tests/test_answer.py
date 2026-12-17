@@ -1,8 +1,28 @@
-"""Citation markers and question rewriting (research R1, R3)."""
+"""Citation markers, question rewriting (research R1, R3) and model providers (US3)."""
 
-from app import answer
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from types import SimpleNamespace
+from typing import Any
+
+import anthropic
+import httpx2  # the SDKs' own httpx; TestClient uses httpx
+import openai
+import pytest
+from fastapi.testclient import TestClient
+from test_ingest import upload
+from test_leaks import VACATION, ask, events
+
+from app import answer, providers
+from app.config import Settings
 from app.retrieval import Passage
 from conftest import FakeLLM
+
+# captured at import, before the fake_llm fixture replaces it
+REAL_STREAM_ANSWER = providers.stream_answer
+REQUEST = httpx2.Request("POST", "http://provider.test/v1")
+SECRET_KEY = "sk-secret-0042"
 
 
 def passage(n: int) -> Passage:
@@ -96,3 +116,119 @@ def test_rewrite_sees_prior_questions_and_no_earlier_answers(fake_llm: FakeLLM):
     assert "And for contractors?" in prompt
     assert "SECRET-ANSWER-TEXT" not in prompt
     assert "OTHER-ANSWER-TEXT" not in prompt
+
+
+# --- providers (spec US3): the SDKs are replaced at the client, so the real branching,
+# request shape and error mapping in app.providers run
+
+
+def use_provider(monkeypatch: pytest.MonkeyPatch, settings: Settings, provider: str) -> None:
+    configured = replace(settings, llm_provider=provider, llm_model="model-x")
+    monkeypatch.setattr(providers, "_settings", lambda: configured)
+
+
+def raising(error: Exception) -> Callable[..., Any]:
+    def call(**_: Any) -> Any:
+        raise error
+
+    return call
+
+
+@pytest.fixture
+def anthropic_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    @contextmanager
+    def stream(**kwargs: Any) -> Iterator[Any]:
+        calls.append(("stream", kwargs))
+        yield SimpleNamespace(text_stream=iter(["Twenty ", "days [1]."]))
+
+    def create(**kwargs: Any) -> Any:
+        calls.append(("create", kwargs))
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text="Rewritten?")])
+
+    client = SimpleNamespace(messages=SimpleNamespace(stream=stream, create=create))
+    monkeypatch.setattr(providers, "_llm_anthropic", lambda: client)
+    monkeypatch.setattr(providers, "_llm_openai", raising(AssertionError("OpenAI SDK used")))
+    return calls
+
+
+def test_anthropic_provider_routes_to_the_anthropic_sdk(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, anthropic_calls: list[Any]
+):
+    use_provider(monkeypatch, settings, "anthropic")
+
+    assert "".join(providers.stream_answer("SYSTEM", "USER")) == "Twenty days [1]."
+    assert providers.complete("SYSTEM", "USER") == "Rewritten?"
+
+    assert [name for name, _ in anthropic_calls] == ["stream", "create"]
+    for _, kwargs in anthropic_calls:
+        assert kwargs["model"] == "model-x"
+        assert kwargs["system"] == "SYSTEM"
+        assert kwargs["messages"] == [{"role": "user", "content": "USER"}]
+
+
+@pytest.mark.parametrize(
+    ("provider", "error"),
+    [
+        ("openai", openai.APIConnectionError(request=REQUEST)),
+        ("openai", openai.APITimeoutError(request=REQUEST)),
+        (
+            "openai",
+            openai.AuthenticationError(
+                f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+            ),
+        ),
+        ("anthropic", anthropic.APIConnectionError(request=REQUEST)),
+        (
+            "anthropic",
+            anthropic.AuthenticationError(
+                f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+            ),
+        ),
+    ],
+)
+def test_sdk_errors_become_one_provider_error(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, provider: str, error: Exception
+):
+    use_provider(monkeypatch, settings, provider)
+    failing = raising(error)
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=failing)),
+        messages=SimpleNamespace(stream=failing, create=failing),
+    )
+    monkeypatch.setattr(providers, "_llm_openai", lambda: client)
+    monkeypatch.setattr(providers, "_llm_anthropic", lambda: client)
+
+    with pytest.raises(providers.ProviderError):
+        list(providers.stream_answer("SYSTEM", "USER"))
+    with pytest.raises(providers.ProviderError):
+        providers.complete("SYSTEM", "USER")
+
+
+def test_provider_failure_streams_an_error_and_stores_no_answer(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    client_for: Callable[[str], TestClient],
+):
+    director = client_for("director")
+    uploaded = upload(director, "vacation.md", VACATION, "text/markdown", ["all-employees"])
+    assert uploaded.status_code == 201
+    use_provider(monkeypatch, settings, "openai")
+    monkeypatch.setattr(providers, "stream_answer", REAL_STREAM_ANSWER)
+    rejected = openai.AuthenticationError(
+        f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+    )
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=raising(rejected)))
+    )
+    monkeypatch.setattr(providers, "_llm_openai", lambda: client)
+
+    response = ask(director, "How many vacation days do new employees get?")
+
+    received = events(response)
+    assert "done" not in received
+    assert "model provider" in received["error"]["message"]
+    assert SECRET_KEY not in response.text
+    conversation = director.get(f"/api/conversations/{received['meta']['conversation_id']}")
+    assert [m["role"] for m in conversation.json()["messages"]] == ["user"]

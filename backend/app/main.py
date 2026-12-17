@@ -385,10 +385,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     streamed.append(text)
                     yield sse("token", {"text": text})
                 result = verify_answer("".join(streamed), passages)
-            except Exception:
+            except Exception as error:
                 # details only in the log: provider errors can echo keys or URLs
                 log.exception("Chat failed for conversation %s", conversation_id)
-                message = "The answer could not be generated. Check the model provider settings."
+                if isinstance(error, providers.ProviderError):
+                    message = (
+                        "The model provider could not be reached or rejected the request."
+                        " Check the model provider settings."
+                    )
+                else:
+                    message = "The answer could not be generated."
+                # no assistant message is stored: the question can simply be asked again
                 yield sse("error", {"message": message})
                 return
             save_answer(
