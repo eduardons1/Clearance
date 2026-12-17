@@ -17,9 +17,7 @@ jobs:
       - run: uv run ruff check
       - run: uv run pyright
       # Tests use testcontainers; the runner's Docker provides Postgres.
-      # shortcut(M0): exit code 5 means "no tests collected"; drop the check once
-      # backend/tests holds tests.
-      - run: uv run pytest || [ $? -eq 5 ]
+      - run: uv run pytest
 
   frontend:
     runs-on: ubuntu-latest
