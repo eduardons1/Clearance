@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import DemoSwitcher from "@/components/DemoSwitcher";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function RootLayout({
         <nav className="nav">
           <Link href="/">Chat</Link>
           <Link href="/documents">Documents</Link>
+          <DemoSwitcher />
         </nav>
         {children}
       </body>
