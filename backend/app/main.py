@@ -33,7 +33,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field
 
 from app import providers
-from app.answer import NOT_FOUND, answer_prompt, standalone_question, verify_answer
+from app.answer import NOT_FOUND, Citation, answer_prompt, standalone_question, verify_answer
 from app.config import Settings, load_settings
 from app.db import migrate, open_pool
 from app.identity import DEMO_USERS, DemoUser, current_user, principals
@@ -81,6 +81,31 @@ class Document(BaseModel):
             created_at=created_at,
             duplicate=duplicate,
         )
+
+
+class PassageDetail(BaseModel):
+    id: UUID
+    document_id: UUID
+    document_title: str
+    heading_path: str
+    page: int | None
+    text: str
+    before: str | None  # text of the neighbouring passages in the same document
+    after: str | None
+
+
+class Message(BaseModel):
+    id: UUID
+    role: str
+    content: str
+    citations: list[Citation]
+    not_found: bool
+    created_at: datetime
+
+
+class Conversation(BaseModel):
+    id: UUID
+    messages: list[Message]
 
 
 class ChatRequest(BaseModel):
@@ -202,6 +227,91 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(403, "Only the uploader can delete this document.")
             # blob and passages go with it (ON DELETE CASCADE)
             conn.execute("DELETE FROM documents WHERE id = %s", (document_id,))
+
+    @app.get("/api/passages/{passage_id}")
+    def get_passage(request: Request, user: CurrentUser, passage_id: UUID) -> PassageDetail:
+        with pool_of(request).connection() as conn:
+            row = conn.execute(
+                "SELECT c.id, c.document_id, d.title, c.heading_path, c.page, c.text,"
+                " (SELECT text FROM chunks WHERE document_id = c.document_id"
+                "  AND ordinal = c.ordinal - 1),"
+                " (SELECT text FROM chunks WHERE document_id = c.document_id"
+                "  AND ordinal = c.ordinal + 1)"
+                " FROM chunks c JOIN documents d ON d.id = c.document_id"
+                " WHERE c.id = %s AND c.allowed_principals && %s",
+                (passage_id, principals(user)),
+            ).fetchone()
+        if row is None:  # missing and not readable look the same
+            raise HTTPException(404, "Passage not found.")
+        keys = PassageDetail.model_fields
+        return PassageDetail(**dict(zip(keys, row, strict=True)))
+
+    @app.get("/api/conversations/{conversation_id}")
+    def get_conversation(
+        request: Request, user: CurrentUser, conversation_id: UUID
+    ) -> Conversation:
+        with pool_of(request).connection() as conn:
+            owned = conn.execute(
+                "SELECT 1 FROM conversations WHERE id = %s AND owner = %s",
+                (conversation_id, user.id),
+            ).fetchone()
+            if owned is None:
+                raise HTTPException(404, "Conversation not found.")
+            rows = conn.execute(
+                "SELECT id, role, content, citations, not_found, created_at FROM messages"
+                " WHERE conversation_id = %s ORDER BY created_at",
+                (conversation_id,),
+            ).fetchall()
+            cited = [c["chunk_id"] for row in rows for c in row[3] or []]
+            # readability is decided in SQL with the caller's current principals, so a
+            # revoked group turns old citations into "access_removed" (Principle I)
+            chunks = {
+                str(chunk_id): rest
+                for chunk_id, *rest in conn.execute(
+                    "SELECT c.id, d.title, c.heading_path, c.page,"
+                    " c.allowed_principals && %s"
+                    " FROM chunks c JOIN documents d ON d.id = c.document_id"
+                    " WHERE c.id = ANY(%s::uuid[])",
+                    (principals(user), cited),
+                )
+            }
+
+        def resolve(stored: dict[str, Any]) -> Citation:
+            chunk = chunks.get(stored["chunk_id"])
+            if chunk is None or not chunk[3]:
+                # no title or heading: they would reveal what the caller can no longer read
+                state = "document_removed" if chunk is None else "access_removed"
+                return Citation(
+                    marker=stored["marker"],
+                    passage_id=stored["chunk_id"],
+                    document_title="",
+                    heading_path="",
+                    page=None,
+                    state=state,
+                )
+            title, heading_path, page, _ = chunk
+            return Citation(
+                marker=stored["marker"],
+                passage_id=stored["chunk_id"],
+                document_title=title,
+                heading_path=heading_path,
+                page=page,
+            )
+
+        return Conversation(
+            id=conversation_id,
+            messages=[
+                Message(
+                    id=id_,
+                    role=role,
+                    content=content,
+                    citations=[resolve(c) for c in citations or []],
+                    not_found=bool(not_found),
+                    created_at=created_at,
+                )
+                for id_, role, content, citations, not_found, created_at in rows
+            ],
+        )
 
     @app.post("/api/chat", response_class=StreamingResponse)
     def chat(request: Request, user: CurrentUser, body: ChatRequest) -> StreamingResponse:
