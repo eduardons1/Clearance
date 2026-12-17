@@ -137,7 +137,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with open_pool(settings.database_url) as pool:
             app.state.settings = settings
             app.state.pool = pool
-            app.state.index_ready = index_matches(pool, settings.embedding_model)
             if settings.seed_demo_data:
                 # in a thread, so the API answers while the documents are embedded; they
                 # show as "processing" until then. shortcut(M3): like upload ingestion, a
@@ -152,9 +151,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def pool_of(request: Request) -> ConnectionPool:
         return request.app.state.pool
 
+    # checked on every request, not at startup, so a reindex run while the API is up takes
+    # effect at once; it is one single-row read
+    def index_ready(request: Request) -> bool:
+        return index_matches(pool_of(request), settings.embedding_model)
+
     @app.get("/api/health")
     def health(request: Request) -> Health:
-        return Health(status="ok", index_ready=request.app.state.index_ready)
+        return Health(status="ok", index_ready=index_ready(request))
 
     @app.get("/api/demo-users")
     def demo_users() -> list[DemoUser]:
@@ -329,7 +333,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/chat", response_class=StreamingResponse)
     def chat(request: Request, user: CurrentUser, body: ChatRequest) -> StreamingResponse:
-        if not request.app.state.index_ready:
+        if not index_ready(request):
             raise HTTPException(
                 409,
                 "The configured embedding model differs from the indexed one."
