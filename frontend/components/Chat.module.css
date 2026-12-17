@@ -1,0 +1,65 @@
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 3rem);
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.turns {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+
+.empty {
+  color: #666;
+  text-align: center;
+  margin-top: 4rem;
+}
+
+.user,
+.assistant {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+
+.user {
+  background: #eef2ff;
+  margin-left: 20%;
+}
+
+.assistant {
+  background: #f6f6f6;
+  margin-right: 10%;
+}
+
+.user p,
+.assistant p {
+  margin: 0;
+}
+
+.notFound {
+  color: #666;
+  font-style: italic;
+}
+
+.error {
+  color: #a11;
+}
+
+.ask {
+  display: flex;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid #ddd;
+}
+
+.ask textarea {
+  flex: 1;
+  resize: none;
+  font: inherit;
+  padding: 0.5rem;
+}

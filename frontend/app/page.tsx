@@ -1,7 +1,5 @@
+import Chat from "@/components/Chat";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>Clearance</h1>
-    </main>
-  );
+  return <Chat />;
 }

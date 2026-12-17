@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     const api = process.env.API_URL ?? "http://localhost:8000";
     return [{ source: "/api/:path*", destination: `${api}/api/:path*` }];
   },
+  experimental: {
+    // The rewrite proxy cuts requests after 30 s by default. A local model can think for
+    // minutes before its first token, which would drop the chat stream.
+    proxyTimeout: 10 * 60 * 1000,
+  },
 };
 
 export default nextConfig;
