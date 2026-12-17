@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+node_modules/
+.next/
+.claude/settings.local.json
+
+# Local planning docs and tooling, kept out of the repo for now
+docs/
+.specify/
+.claude/
+.cursor/
+AGENTS.md
+CLAUDE.md
