@@ -16,6 +16,8 @@ import openai
 
 from app.config import Settings, load_settings
 
+# The vector column's size (migrations/001_init.sql): bge-m3's output.
+EMBEDDING_DIM = 1024
 # Answers cite a few passages; this leaves ample room without risking SDK timeouts.
 ANTHROPIC_MAX_TOKENS = 16000
 
@@ -59,8 +61,24 @@ def _embedding_client() -> openai.OpenAI:
 
 def embed(texts: list[str]) -> list[list[float]]:
     """One vector per text, in input order."""
-    response = _embedding_client().embeddings.create(model=_settings().embedding_model, input=texts)
-    return [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
+    s = _settings()
+    openai_itself = s.embedding_provider == "openai" and s.embedding_base_url is None
+    response = _embedding_client().embeddings.create(
+        model=s.embedding_model,
+        input=texts,
+        # OpenAI's own API shortens text-embedding-3 vectors to any size; other servers
+        # (a custom base URL) may reject the field for models that cannot shorten
+        dimensions=EMBEDDING_DIM if openai_itself else openai.omit,
+    )
+    vectors = [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
+    if vectors and len(vectors[0]) != EMBEDDING_DIM:
+        # a ValueError's message becomes the document's visible failure reason
+        raise ValueError(
+            f"The embedding model returned {len(vectors[0])} dimensions; the index stores"
+            f" {EMBEDDING_DIM}. Use a model with {EMBEDDING_DIM} dimensions"
+            " (see deploy/.env.example)."
+        )
+    return vectors
 
 
 def stream_answer(system: str, user: str) -> Iterator[str]:
@@ -81,6 +99,10 @@ def stream_answer(system: str, user: str) -> Iterator[str]:
             model=s.llm_model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             stream=True,
+            # On CPU, qwen3's hidden reasoning took most of each answer's 1-3 minutes; Ollama
+            # skips it with "none" and ignores the field for models that do not reason.
+            # Other providers get their default: valid values depend on the model there.
+            reasoning_effort="none" if s.llm_provider == "ollama" else openai.omit,
         )
         for chunk in chunks:
             if chunk.choices and chunk.choices[0].delta.content:
