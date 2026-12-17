@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN NEXT_STANDALONE=1 pnpm build
+RUN NEXT_STANDALONE=1 API_URL=http://api:8000 pnpm build
 
 # Standalone output carries only the server and the modules it uses
 FROM node:22-slim
