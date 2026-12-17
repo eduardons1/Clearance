@@ -1,0 +1,55 @@
+"""Loads demo-data/ on first start, when SEED_DEMO_DATA=true and no documents exist.
+
+Each manifest entry becomes a document uploaded by the Director, with the manifest's groups.
+An entry with no groups is stored with an empty allowed_principals, so nobody can read it:
+the upload route refuses that, and the demo's Acquisition Memo is the only such document.
+"""
+
+import hashlib
+import json
+import logging
+from pathlib import Path
+
+from psycopg_pool import ConnectionPool
+
+from app.ingest import SUPPORTED_TYPES, ingest
+
+log = logging.getLogger(__name__)
+
+# <repo>/demo-data when run from a checkout; /demo-data in the container, where compose
+# mounts it (the app lives in /app/app there)
+DEMO_DATA = Path(__file__).resolve().parents[2] / "demo-data"
+DEMO_UPLOADER = "director"
+
+
+def seed(pool: ConnectionPool, embedding_model: str) -> None:
+    with pool.connection() as conn:
+        if conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone():
+            return
+    manifest = json.loads((DEMO_DATA / "manifest.json").read_text(encoding="utf-8"))
+
+    document_ids = []
+    with pool.connection() as conn, conn.transaction():
+        for entry in manifest["documents"]:
+            path = DEMO_DATA / entry["file"]
+            content = path.read_bytes()
+            digest = hashlib.sha256(content).hexdigest()
+            (document_id,) = conn.execute(
+                "INSERT INTO documents (source, source_id, title, mime_type, content_hash,"
+                " allowed_principals, uploaded_by) VALUES ('upload', %s, %s, %s, %s, %s, %s)"
+                " RETURNING id",
+                (
+                    digest,
+                    entry["title"],
+                    SUPPORTED_TYPES[path.suffix],
+                    digest,
+                    [f"group:{group}" for group in entry["groups"]],
+                    DEMO_UPLOADER,
+                ),
+            ).fetchone()  # type: ignore[misc]
+            conn.execute("INSERT INTO document_blobs VALUES (%s, %s)", (document_id, content))
+            document_ids.append(document_id)
+
+    log.info("Seeding %d demo documents", len(document_ids))
+    for document_id in document_ids:
+        ingest(pool, document_id, embedding_model)

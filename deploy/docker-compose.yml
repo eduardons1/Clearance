@@ -1,0 +1,72 @@
+# Usage, from the repository root:
+#   Copy-Item deploy/.env.example deploy/.env
+#   docker compose -f deploy/docker-compose.yml --profile local up --build
+# Drop "--profile local" when LLM and embeddings come from a remote provider.
+name: clearance
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: clearance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: clearance
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clearance -d clearance"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ../backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://clearance:${POSTGRES_PASSWORD}@postgres:5432/clearance
+    ports:
+      - "8000:8000"
+    volumes:
+      # read by the startup seed when SEED_DEMO_DATA=true
+      - ../demo-data:/demo-data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # Startup seeding embeds the demo documents, so the models must be pulled first.
+      # Ignored when the local profile is off.
+      ollama-pull:
+        condition: service_completed_successfully
+        required: false
+
+  web:
+    build: ../frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+  ollama:
+    image: ollama/ollama
+    profiles: [local]
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # One-shot: pulls the default models into the ollama volume, then exits
+  ollama-pull:
+    image: ollama/ollama
+    profiles: [local]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "ollama pull bge-m3 && ollama pull qwen3:8b"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  ollama:

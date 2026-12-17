@@ -1,0 +1,61 @@
+[project]
+name = "clearance-backend"
+version = "0.1.0"
+description = "Permission-aware RAG API: answers only from documents the user's groups may read, with cited passages"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "docling",
+    "fastapi",
+    "openai",
+    "pgvector",
+    "psycopg[binary]",
+    "psycopg-pool",
+    "python-multipart",
+    # Docling needs these; listed so the CPU-only source below applies (no CUDA in the image)
+    "torch",
+    "torchvision",
+    "uvicorn",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "pyright",
+    "pytest",
+    "ruff",
+    "testcontainers[postgres]",
+]
+
+[tool.pytest.ini_options]
+# lets tests import the app package from backend/
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+# tests import their shared fixtures module as conftest
+known-first-party = ["app", "conftest"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["app", "tests"]
