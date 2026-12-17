@@ -36,6 +36,11 @@ dev = [
     "testcontainers[postgres]",
 ]
 
+[tool.pytest.ini_options]
+# lets tests import the app package from backend/
+pythonpath = ["."]
+testpaths = ["tests"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
