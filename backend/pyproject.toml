@@ -1,0 +1,40 @@
+[project]
+name = "clearance-backend"
+version = "0.1.0"
+description = "Permission-aware RAG API: answers only from documents the user's groups may read, with cited passages"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "docling",
+    "fastapi",
+    "openai",
+    "pgvector",
+    "psycopg[binary]",
+    "psycopg-pool",
+    "python-multipart",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "pyright",
+    "pytest",
+    "ruff",
+    "testcontainers[postgres]",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, isort, pyupgrade, bugbear
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+include = ["app", "tests"]
