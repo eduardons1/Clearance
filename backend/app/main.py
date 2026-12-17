@@ -10,6 +10,7 @@ a document the caller cannot read answers 404, never 403, so its existence stays
 import hashlib
 import json
 import logging
+import threading
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -39,6 +40,7 @@ from app.db import migrate, open_pool
 from app.identity import DEMO_USERS, DemoUser, current_user, principals
 from app.ingest import SUPPORTED_TYPES, ingest
 from app.retrieval import retrieve
+from app.seed import seed
 
 log = logging.getLogger(__name__)
 
@@ -135,6 +137,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.settings = settings
             app.state.pool = pool
             app.state.index_ready = index_matches(pool, settings.embedding_model)
+            if settings.seed_demo_data:
+                # in a thread, so the API answers while the documents are embedded; they
+                # show as "processing" until then. shortcut(M3): like upload ingestion, a
+                # restart mid-seed leaves documents "processing"; the M3 job queue retries
+                threading.Thread(
+                    target=seed, args=(pool, settings.embedding_model), daemon=True
+                ).start()
             yield
 
     app = FastAPI(title="Clearance", lifespan=lifespan)

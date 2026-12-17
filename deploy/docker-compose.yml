@@ -26,6 +26,9 @@ services:
       DATABASE_URL: postgresql://clearance:${POSTGRES_PASSWORD}@postgres:5432/clearance
     ports:
       - "8000:8000"
+    volumes:
+      # read by the startup seed when SEED_DEMO_DATA=true
+      - ../demo-data:/demo-data:ro
     depends_on:
       postgres:
         condition: service_healthy
