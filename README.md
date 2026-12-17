@@ -59,8 +59,8 @@ flowchart LR
 - [x] Demo users and 11 demo documents at different access levels
 - [x] Permission leak suite (11 scenarios) in CI, and an end-to-end test
 - [x] Fully offline default setup, and a reindex command for changing the embedding model
-- [ ] Full validation run of the demo scenarios
-- [ ] Screenshots and demo GIF
+- [x] Full validation run of the demo scenarios
+- [x] Screenshots and demo GIF
 
 > **Prototype identity.** In M0, users pick a demo identity: there is no real sign-in until M2.
 > Do not expose Clearance to a network you do not trust. The other prototype shortcuts, and the
@@ -108,15 +108,19 @@ Open <http://localhost:3000>, pick a demo user at the top right, and ask
 
 ## Screenshots
 
-<!-- Screenshots go in assets/screenshots/ and replace the placeholders below. -->
+<div align="center">
+<img src="assets/demo.gif" alt="The HR Manager gets a cited answer about salary bands; the Analyst asks the same question and gets not found" width="800">
+
+<em>Same question, two users: the HR Manager gets a cited answer, the Analyst gets "not found".</em>
+</div>
 
 | Cited answer and sources panel | Same question, another user |
 | :---: | :---: |
-| _screenshot pending_ | _screenshot pending_ |
+| ![Cited answer with the source passage highlighted](assets/screenshots/cited-answer.png) | ![The Analyst gets not found](assets/screenshots/same-question-other-user.png) |
 
-| Documents with access groups | Demo user switcher |
+| Follow-up question | Documents with access groups |
 | :---: | :---: |
-| _screenshot pending_ | _screenshot pending_ |
+| ![A follow-up answered in context](assets/screenshots/follow-up.png) | ![Document list with groups and status](assets/screenshots/documents.png) |
 
 ---
 
