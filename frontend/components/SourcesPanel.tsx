@@ -15,9 +15,8 @@ export default function SourcesPanel({
   // a 404 means the passage is gone or no longer readable; the API does not say which
   const [unavailable, setUnavailable] = useState(false);
 
+  // Chat remounts this panel (key) for each citation, so state starts empty here
   useEffect(() => {
-    setPassage(null);
-    setUnavailable(false);
     if (citation.state !== "ok") return;
     let current = true;
     api.passage(citation.passage_id).then(

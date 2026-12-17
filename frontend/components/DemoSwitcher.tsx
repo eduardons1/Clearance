@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { api, DEMO_USER_KEY, demoUser, type DemoUser } from "@/lib/api";
+
+const noSubscription = () => () => {};
 
 // shortcut(M2): a picker stands in for sign-in; M2 replaces it with OIDC
 export default function DemoSwitcher() {
   const [users, setUsers] = useState<DemoUser[]>([]);
-  const [current, setCurrent] = useState("");
+  // localStorage exists only in the browser: the server renders "", the browser the choice.
+  // No subscription: the choice changes only through switchTo, which reloads the page.
+  const current = useSyncExternalStore(noSubscription, demoUser, () => "");
 
   useEffect(() => {
-    // localStorage exists only in the browser, so the choice is read after mount
-    setCurrent(demoUser());
     api.demoUsers().then(setUsers, () => setUsers([]));
   }, []);
 

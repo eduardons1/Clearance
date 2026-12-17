@@ -120,7 +120,13 @@ export default function Chat() {
           </button>
         </form>
       </div>
-      {source && <SourcesPanel citation={source} onClose={() => setSource(null)} />}
+      {source && (
+        <SourcesPanel
+          key={`${source.marker}:${source.passage_id}`}
+          citation={source}
+          onClose={() => setSource(null)}
+        />
+      )}
     </div>
   );
 }

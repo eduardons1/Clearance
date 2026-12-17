@@ -10,18 +10,17 @@
     "gen:api": "openapi-typescript http://localhost:8000/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
-    "next": "15.5.31",
-    "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.66.0",
     "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.31",
+    "eslint-config-next": "16.5.2",
     "openapi-typescript": "^7.13.0",
     "typescript": "^5"
   }
