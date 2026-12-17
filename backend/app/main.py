@@ -8,12 +8,14 @@ a document the caller cannot read answers 404, never 403, so its existence stays
 """
 
 import hashlib
-from collections.abc import AsyncIterator
+import json
+import logging
+from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import PurePath
 from typing import Annotated, Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import (
     BackgroundTasks,
@@ -25,13 +27,20 @@ from fastapi import (
     Response,
     UploadFile,
 )
+from fastapi.responses import StreamingResponse
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app import providers
+from app.answer import NOT_FOUND, answer_prompt, standalone_question, verify_answer
 from app.config import Settings, load_settings
 from app.db import migrate, open_pool
 from app.identity import DEMO_USERS, DemoUser, current_user, principals
 from app.ingest import SUPPORTED_TYPES, ingest
+from app.retrieval import retrieve
+
+log = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 DOCUMENT_COLUMNS = (
@@ -72,6 +81,15 @@ class Document(BaseModel):
             created_at=created_at,
             duplicate=duplicate,
         )
+
+
+class ChatRequest(BaseModel):
+    conversation_id: UUID | None = None
+    question: str = Field(min_length=1, max_length=2000)
+
+
+def sse(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
 def index_matches(pool: ConnectionPool, embedding_model: str) -> bool:
@@ -184,5 +202,88 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(403, "Only the uploader can delete this document.")
             # blob and passages go with it (ON DELETE CASCADE)
             conn.execute("DELETE FROM documents WHERE id = %s", (document_id,))
+
+    @app.post("/api/chat", response_class=StreamingResponse)
+    def chat(request: Request, user: CurrentUser, body: ChatRequest) -> StreamingResponse:
+        if not request.app.state.index_ready:
+            raise HTTPException(
+                409,
+                "The configured embedding model differs from the indexed one."
+                " Run `python -m app.reindex` before asking questions.",
+            )
+        pool = pool_of(request)
+        with pool.connection() as conn, conn.transaction():
+            if body.conversation_id is None:
+                (conversation_id,) = conn.execute(  # type: ignore[misc]
+                    "INSERT INTO conversations (owner) VALUES (%s) RETURNING id", (user.id,)
+                ).fetchone()
+            else:
+                conversation_id = body.conversation_id
+                owned = conn.execute(
+                    "SELECT 1 FROM conversations WHERE id = %s AND owner = %s",
+                    (conversation_id, user.id),
+                ).fetchone()
+                if owned is None:
+                    raise HTTPException(404, "Conversation not found.")
+            history = conn.execute(
+                "SELECT role, content FROM messages WHERE conversation_id = %s ORDER BY created_at",
+                (conversation_id,),
+            ).fetchall()
+            conn.execute(
+                "INSERT INTO messages (conversation_id, role, content) VALUES (%s, 'user', %s)",
+                (conversation_id, body.question),
+            )
+        message_id = uuid4()
+
+        def save_answer(
+            question: str, content: str, citations: list[dict[str, Any]], not_found: bool
+        ) -> None:
+            with pool.connection() as conn:
+                conn.execute(
+                    "INSERT INTO messages (id, conversation_id, role, content,"
+                    " standalone_question, citations, not_found)"
+                    " VALUES (%s, %s, 'assistant', %s, %s, %s, %s)",
+                    (message_id, conversation_id, content, question, Jsonb(citations), not_found),
+                )
+
+        def events() -> Iterator[str]:
+            yield sse(
+                "meta", {"conversation_id": str(conversation_id), "message_id": str(message_id)}
+            )
+            try:
+                # retrieval runs again on every turn with the user's current principals;
+                # nothing from earlier answers is reused (constitution, Principle I)
+                question = standalone_question(history, body.question)  # type: ignore[arg-type]
+                passages = retrieve(
+                    pool, principals(user), question, settings.retrieval_min_similarity
+                )
+                if not passages:  # the gate: no model call (R2)
+                    save_answer(question, NOT_FOUND, [], True)
+                    yield sse("done", {"content": NOT_FOUND, "citations": [], "not_found": True})
+                    return
+                streamed = []
+                for text in providers.stream_answer(*answer_prompt(question, passages)):
+                    streamed.append(text)
+                    yield sse("token", {"text": text})
+                result = verify_answer("".join(streamed), passages)
+            except Exception:
+                # details only in the log: provider errors can echo keys or URLs
+                log.exception("Chat failed for conversation %s", conversation_id)
+                message = "The answer could not be generated. Check the model provider settings."
+                yield sse("error", {"message": message})
+                return
+            save_answer(
+                question,
+                result.content,
+                [{"marker": c.marker, "chunk_id": c.passage_id} for c in result.citations],
+                result.not_found,
+            )
+            citations = [c.model_dump() for c in result.citations]
+            yield sse(
+                "done",
+                {"content": result.content, "citations": citations, "not_found": result.not_found},
+            )
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     return app
