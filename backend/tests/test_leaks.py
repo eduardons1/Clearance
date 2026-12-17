@@ -269,3 +269,43 @@ def add_document(
                     for i, (text, embed) in enumerate(chunks)
                 ],
             )
+
+
+# (10)
+def test_reupload_of_an_unreadable_file_confirms_nothing_about_it(client_for: ClientFor):
+    upload_salary_bands(client_for)
+    analyst = client_for("analyst")
+
+    response = upload(analyst, "my-copy.md", SALARY_BANDS, "text/markdown", ["finance"])
+
+    # the 409 tells the caller a restricted copy exists (accepted: they hold the bytes);
+    # it must name no title, id or groups, and must not grant access to the stored copy
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This file cannot be uploaded."}
+    assert analyst.get("/api/documents").json() == []
+
+
+# (11)
+def test_reopened_answer_is_hidden_once_its_source_is_no_longer_readable(
+    client_for: ClientFor, fake_llm: FakeLLM, settings: Settings
+):
+    document_id = upload_salary_bands(client_for)
+    fake_llm.answer = f"Senior engineers earn 120000 to 150000 EUR, see {SALARY_SECRET} [1]."
+    hr = client_for("hr")
+    conversation_id = events(ask(hr, SALARY_QUESTION))["meta"]["conversation_id"]
+    # access is revoked outside the app (no API changes groups in M0)
+    with psycopg.connect(settings.database_url) as conn:
+        for table, key in (("documents", "id"), ("chunks", "document_id")):
+            conn.execute(
+                f"UPDATE {table} SET allowed_principals = '{{group:leadership}}'"  # type: ignore[arg-type]
+                f" WHERE {key} = %s",
+                (document_id,),
+            )
+
+    response = hr.get(f"/api/conversations/{conversation_id}")
+
+    assert SALARY_SECRET not in response.text
+    question, answer = response.json()["messages"]
+    assert question["content"] == SALARY_QUESTION
+    assert answer["content"] == "This answer cited a source you can no longer access."
+    assert [c["state"] for c in answer["citations"]] == ["access_removed"]

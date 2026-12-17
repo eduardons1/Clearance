@@ -45,6 +45,7 @@ from app.seed import seed
 log = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+ACCESS_REMOVED_ANSWER = "This answer cited a source you can no longer access."
 DOCUMENT_COLUMNS = (
     "id, title, mime_type, status, error, allowed_principals, uploaded_by, created_at"
 )
@@ -307,19 +308,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 page=page,
             )
 
+        def message(id_: UUID, role: str, content: str, stored: Any, not_found: bool, at: Any):
+            resolved = [resolve(c) for c in stored or []]
+            if any(c.state == "access_removed" for c in resolved):
+                # the stored answer quotes a source the caller can no longer read
+                content = ACCESS_REMOVED_ANSWER
+            return Message(
+                id=id_,
+                role=role,
+                content=content,
+                citations=resolved,
+                not_found=bool(not_found),
+                created_at=at,
+            )
+
         return Conversation(
             id=conversation_id,
-            messages=[
-                Message(
-                    id=id_,
-                    role=role,
-                    content=content,
-                    citations=[resolve(c) for c in citations or []],
-                    not_found=bool(not_found),
-                    created_at=created_at,
-                )
-                for id_, role, content, citations, not_found, created_at in rows
-            ],
+            messages=[message(*row) for row in rows],
         )
 
     @app.post("/api/chat", response_class=StreamingResponse)
