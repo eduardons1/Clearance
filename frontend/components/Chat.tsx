@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import CitationChip from "@/components/CitationChip";
+import SourcesPanel from "@/components/SourcesPanel";
 import { chat, type Citation } from "@/lib/api";
 import styles from "./Chat.module.css";
 
@@ -17,11 +19,23 @@ type Turn = {
 // answer, so hide it while streaming too, including a block that is still open.
 const visible = (text: string) => text.replace(/<think>[\s\S]*?(<\/think>\s*|$)/g, "");
 
+// Markers become chips once `done` brings the verified citations; while streaming they stay text
+function withChips(turn: Turn, onOpen: (citation: Citation) => void) {
+  const byMarker = new Map(turn.citations.map((c) => [c.marker, c]));
+  return visible(turn.content)
+    .split(/(\[\d+\])/)
+    .map((part, i) => {
+      const citation = byMarker.get(Number(/^\[(\d+)\]$/.exec(part)?.[1]));
+      return citation ? <CitationChip key={i} citation={citation} onOpen={onOpen} /> : part;
+    });
+}
+
 export default function Chat() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<Citation | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns]);
@@ -65,39 +79,44 @@ export default function Chat() {
   }
 
   return (
-    <div className={styles.chat}>
-      <div className={styles.turns}>
-        {turns.length === 0 && (
-          <p className={styles.empty}>Ask a question about the documents you can read.</p>
-        )}
-        {turns.map((turn, i) => (
-          <div key={i} className={turn.role === "user" ? styles.user : styles.assistant}>
-            {turn.error ? (
-              <p className={styles.error}>{turn.error}</p>
-            ) : (
-              <p className={turn.notFound ? styles.notFound : undefined}>
-                {visible(turn.content) || (turn.streaming ? "Thinking…" : "")}
-              </p>
-            )}
-          </div>
-        ))}
-        <div ref={end} />
+    <div className={styles.layout}>
+      <div className={styles.chat}>
+        <div className={styles.turns}>
+          {turns.length === 0 && (
+            <p className={styles.empty}>Ask a question about the documents you can read.</p>
+          )}
+          {turns.map((turn, i) => (
+            <div key={i} className={turn.role === "user" ? styles.user : styles.assistant}>
+              {turn.error ? (
+                <p className={styles.error}>{turn.error}</p>
+              ) : (
+                <p className={turn.notFound ? styles.notFound : undefined}>
+                  {visible(turn.content)
+                    ? withChips(turn, setSource)
+                    : turn.streaming && "Thinking…"}
+                </p>
+              )}
+            </div>
+          ))}
+          <div ref={end} />
+        </div>
+        <form className={styles.ask} onSubmit={ask}>
+          <textarea
+            value={question}
+            maxLength={2000}
+            rows={2}
+            placeholder="Ask a question…"
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) ask(event);
+            }}
+          />
+          <button type="submit" disabled={busy || !question.trim()}>
+            Ask
+          </button>
+        </form>
       </div>
-      <form className={styles.ask} onSubmit={ask}>
-        <textarea
-          value={question}
-          maxLength={2000}
-          rows={2}
-          placeholder="Ask a question…"
-          onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) ask(event);
-          }}
-        />
-        <button type="submit" disabled={busy || !question.trim()}>
-          Ask
-        </button>
-      </form>
+      {source && <SourcesPanel citation={source} onClose={() => setSource(null)} />}
     </div>
   );
 }
