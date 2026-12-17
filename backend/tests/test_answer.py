@@ -50,10 +50,16 @@ def test_valid_markers_become_citations():
 
 
 def test_markers_outside_the_retrieved_set_are_removed():
-    result = answer.verify_answer("Twenty days [1][7]. Also [0] and [4].", PASSAGES)
+    result = answer.verify_answer("Twenty days [1][7]. Also prorated [0][4].", PASSAGES)
 
-    assert result.content == "Twenty days [1]. Also."
+    assert result.content == "Twenty days [1]. Also prorated."
     assert [c.marker for c in result.citations] == [1]
+
+
+def test_inline_reasoning_is_removed_from_the_answer():
+    result = answer.verify_answer("<think>Passage 2 says 20.</think>\nTwenty days [2].", PASSAGES)
+
+    assert result.content == "Twenty days [2]."
 
 
 def test_zero_valid_citations_becomes_not_found():
