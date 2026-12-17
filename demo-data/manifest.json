@@ -1,0 +1,15 @@
+{
+  "documents": [
+    { "file": "vacation-policy.md", "title": "Vacation Policy", "groups": ["all-employees"] },
+    { "file": "code-of-conduct.docx", "title": "Code of Conduct", "groups": ["all-employees"] },
+    { "file": "expense-policy-v1.md", "title": "Expense Policy v1", "groups": ["all-employees"] },
+    { "file": "expense-policy-v2.md", "title": "Expense Policy v2", "groups": ["all-employees"] },
+    { "file": "salary-bands.md", "title": "Salary Bands", "groups": ["hr"] },
+    { "file": "performance-review-process.md", "title": "Performance Review Process", "groups": ["hr"] },
+    { "file": "q3-financial-report.pdf", "title": "Q3 Financial Report", "groups": ["finance"] },
+    { "file": "board-minutes.txt", "title": "Board Minutes", "groups": ["leadership"] },
+    { "file": "engineering-onboarding.html", "title": "Engineering Onboarding", "groups": ["engineering"] },
+    { "file": "services-contract-ct-2024-0193.md", "title": "Services Agreement CT-2024-0193", "groups": ["finance"] },
+    { "file": "acquisition-memo.md", "title": "Acquisition Memo", "groups": [] }
+  ]
+}

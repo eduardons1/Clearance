@@ -1,0 +1,48 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /FR 5 0 R /FB 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 931 >>
+stream
+BT /FB 18 Tf 72 728 Td (Q3 Financial Report 2024) Tj ET
+BT /FR 11 Tf 72 711 Td (Acme Corp, quarter ended September 30, 2024. Owner: Finance.) Tj ET
+BT /FB 14 Tf 72 683 Td (Revenue) Tj ET
+BT /FR 11 Tf 72 666 Td (Revenue was 14.2 million EUR, up 9% from 13.0 million EUR in Q3 2023.) Tj ET
+BT /FR 11 Tf 72 649 Td (Subscriptions grew 14% and now make up 61% of revenue.) Tj ET
+BT /FB 14 Tf 72 621 Td (Costs) Tj ET
+BT /FR 11 Tf 72 604 Td (Operating costs were 11.8 million EUR. Cloud hosting rose 18% with customer growth.) Tj ET
+BT /FB 14 Tf 72 576 Td (Profit) Tj ET
+BT /FR 11 Tf 72 559 Td (Operating profit was 2.4 million EUR, an operating margin of 16.9%.) Tj ET
+BT /FB 14 Tf 72 531 Td (Cash) Tj ET
+BT /FR 11 Tf 72 514 Td (Cash at the end of the quarter was 21.5 million EUR. There is no debt.) Tj ET
+BT /FB 14 Tf 72 486 Td (Outlook) Tj ET
+BT /FR 11 Tf 72 469 Td (Full-year revenue is expected between 55 and 57 million EUR.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001233 00000 n 
+0000001330 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1432
+%%EOF
