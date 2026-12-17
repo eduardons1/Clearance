@@ -7,6 +7,11 @@ node_modules/
 
 # Local planning docs and tooling, kept out of the repo for now
 docs/
+.tooling/
+.vscode/
+
+# Junctions and hard links back to .tooling, so spec-kit, Claude Code, and Cursor
+# keep their usual paths without those entries showing up as the real copies
 .specify/
 .claude/
 .cursor/
