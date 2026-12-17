@@ -38,7 +38,11 @@ export default function Chat() {
   const [source, setSource] = useState<Citation | null>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns]);
+  // braces: newer browsers return a Promise from scrollIntoView, and an effect must
+  // return nothing or a cleanup function
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [turns]);
 
   // every update goes to the assistant turn that is being streamed, the last one
   function updateLast(change: (turn: Turn) => Turn) {
