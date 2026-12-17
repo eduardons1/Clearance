@@ -49,6 +49,10 @@ target-version = "py312"
 # pycodestyle, pyflakes, isort, pyupgrade, bugbear
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.isort]
+# tests import their shared fixtures module as conftest
+known-first-party = ["app", "conftest"]
+
 [tool.pyright]
 pythonVersion = "3.12"
 typeCheckingMode = "standard"
