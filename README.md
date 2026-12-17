@@ -303,6 +303,7 @@ Deliberate shortcuts of the prototype, each marked in the code with `shortcut(Mx
 | Ingestion inside the API process | A restart during processing leaves documents "processing" | M3: job queue with retries |
 | OCR off | Scanned PDFs fail with a reason | M3: OCR |
 | Reindex holds every vector in memory | Memory grows with the collection | M3: resumable batches |
+| Invalid citations are dropped but not counted | No metric shows how often the model cites wrongly | M4: query log |
 
 ### Evaluation plan (M1)
 

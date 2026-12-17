@@ -71,6 +71,7 @@ def answer_prompt(question: str, passages: list[Passage]) -> tuple[str, str]:
 
 def verify_answer(text: str, passages: list[Passage]) -> VerifiedAnswer:
     """Keep only markers that point at a retrieved passage; no valid marker means not found."""
+    # shortcut(M4): dropped markers are not counted; the M4 query log records them
     text = THINKING.sub("", text)
 
     def keep_valid(match: re.Match[str]) -> str:
