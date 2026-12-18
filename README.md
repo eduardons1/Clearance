@@ -31,8 +31,9 @@ and every claim points at the passage it came from.
 | **Untrustworthy answers** | No verifiable sources; the model invents an answer when no document covers the question | Every claim cites a passage, checked against what was retrieved for that user; with nothing relevant, the answer is "not found" and the model is not called |
 | **Stale knowledge** | Deleted documents keep showing up in later answers | Deleting a document removes its passages at once |
 
-The current setup is fully local: Ollama serves Qwen3 with 8 billion parameters (`qwen3:8b`)
-for answers and `bge-m3` for embeddings. After the first start, no request leaves the machine.
+Answers and embeddings run locally through Ollama: Qwen3 with 8 billion parameters (`qwen3:8b`)
+writes the answers, and `bge-m3` builds the vectors. The first start downloads those models.
+After that, no request leaves the machine.
 
 ---
 
@@ -100,6 +101,16 @@ The browser talks to Next.js, which forwards requests to FastAPI. Postgres holds
 passages, vectors and conversations. Ollama holds no application state: it only embeds text with
 `bge-m3` and writes answers with Qwen3 8B.
 
+### Permission model
+
+Access is a set of strings called principals. A user has `user:<id>` plus one `group:<name>` for
+each group they belong to. A document, and every passage copied from it, carries
+`allowed_principals`. The user may read a passage when the two sets overlap. An empty set means
+nobody may read it. A document for the whole company uses an explicit `group:all-employees`.
+
+The same overlap check covers the document list, the passages, the citations and the chat.
+A conversation is visible only to the user who started it.
+
 ### Ingestion
 
 A file becomes searchable passages that keep the document's groups:
@@ -127,21 +138,14 @@ Search runs first, under the user's groups. The model only sees passages that se
 
 Every new question searches again with the user's current groups, so access removed since the last answer takes effect immediately. Earlier answers are never reused as search context, so a revoked document cannot re-enter the model through history.
 
-### Permission model
-
-- A **principal** is a string: `user:<id>` or `group:<name>`.
-- Documents and their passages carry `allowed_principals`; a user may read a passage when the two
-  sets overlap. An empty set means **nobody**: company-wide documents use
-  `group:all-employees`.
-- The same filter covers the document list, passages, citations and chat. Conversations are
-  visible to their owner only.
-
 ---
 
 ## Configuration
 
 Everything is set in `deploy/.env`. [`deploy/.env.example`](deploy/.env.example) documents each
-variable. The documented path today is Ollama for both answers and embeddings.
+variable. The active settings are Ollama for both answers and embeddings. The example file also
+contains commented blocks for other providers. Leave them commented: other answer models are the
+next item on the roadmap, not this setup.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -189,20 +193,19 @@ production build for the frontend. The end-to-end test runs locally until CI has
 
 ## Roadmap
 
-Work still open, in order:
+One check remains on the local demo: unanswered questions return "not found", a Portuguese
+question over an English document gets a cited Portuguese answer, and a 50-page text document
+becomes `ready` within two minutes. After that, the product work is:
 
-1. **Finish the local demo checks.** Confirm unanswered questions return "not found", a
-   Portuguese question over an English document gets a cited Portuguese answer, and a 50-page
-   text document becomes `ready` within two minutes.
-2. **Any other answer model.** Keep local `bge-m3` embeddings and let the answer model be
+1. **Any other answer model.** Keep local `bge-m3` embeddings and let the answer model be
    chosen freely (ChatGPT, Claude, Gemini, OpenRouter, OpenCode, Llama, Mistral).
-3. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
+2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
    calibrated "not found" threshold. Publish the numbers.
-4. **Real sign-in.** Replace the demo user picker with OIDC; groups come from the identity
+3. **Real sign-in.** Replace the demo user picker with OIDC; groups come from the identity
    token.
-5. **Real sources.** Google Drive connector with permission sync, a job queue for ingestion, and
+4. **Real sources.** Google Drive connector with permission sync, a job queue for ingestion, and
    OCR for scanned PDFs.
-6. **Agents and audit.** MCP server, query log, audit log, and an admin view of access.
+5. **Agents and audit.** MCP server, query log, audit log, and an admin view of access.
 
 The permission filter in SQL stays the same through every step. Only the answer model, the
 identity source, and the document sources change.
