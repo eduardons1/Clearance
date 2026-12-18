@@ -312,3 +312,77 @@ def test_wrong_embedding_size_fails_the_document_with_a_clear_reason(
         "The embedding model returned 1536 dimensions; the index stores 1024."
         " Use a model with 1024 dimensions (see deploy/.env.example)."
     )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        openai.APIConnectionError(request=REQUEST),
+        openai.APITimeoutError(request=REQUEST),
+        openai.AuthenticationError(
+            f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+        ),
+    ],
+)
+def test_embedding_sdk_errors_become_one_provider_error(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, error: Exception
+):
+    configured = replace(settings, embedding_provider="ollama")
+    monkeypatch.setattr(providers, "_settings", lambda: configured)
+    client = SimpleNamespace(embeddings=SimpleNamespace(create=raising(error)))
+    monkeypatch.setattr(providers, "_embedding_client", lambda: client)
+
+    with pytest.raises(providers.ProviderError):
+        providers.embed(["a"])
+
+
+def test_embedding_provider_failure_fails_the_document_with_a_fixed_reason(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, client_for: Callable[[str], TestClient]
+):
+    configured = replace(settings, embedding_provider="ollama")
+    monkeypatch.setattr(providers, "_settings", lambda: configured)
+    monkeypatch.setattr(providers, "embed", REAL_EMBED)
+    rejected = openai.AuthenticationError(
+        f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+    )
+    client = SimpleNamespace(embeddings=SimpleNamespace(create=raising(rejected)))
+    monkeypatch.setattr(providers, "_embedding_client", lambda: client)
+    director = client_for("director")
+
+    uploaded = upload(director, "vacation.md", VACATION, "text/markdown")
+    (document,) = director.get("/api/documents").json()
+
+    assert uploaded.status_code == 201
+    assert document["status"] == "failed"
+    assert document["error"] == (
+        "The embedding provider could not be reached or rejected the request."
+        " Check the embedding provider settings."
+    )
+    assert SECRET_KEY not in document["error"]
+
+
+def test_embedding_provider_failure_streams_an_error_and_stores_no_answer(
+    monkeypatch: pytest.MonkeyPatch,
+    settings: Settings,
+    client_for: Callable[[str], TestClient],
+):
+    director = client_for("director")
+    uploaded = upload(director, "vacation.md", VACATION, "text/markdown", ["all-employees"])
+    assert uploaded.status_code == 201
+    configured = replace(settings, embedding_provider="ollama")
+    monkeypatch.setattr(providers, "_settings", lambda: configured)
+    monkeypatch.setattr(providers, "embed", REAL_EMBED)
+    rejected = openai.AuthenticationError(
+        f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
+    )
+    client = SimpleNamespace(embeddings=SimpleNamespace(create=raising(rejected)))
+    monkeypatch.setattr(providers, "_embedding_client", lambda: client)
+
+    response = ask(director, "How many vacation days do new employees get?")
+
+    received = events(response)
+    assert "done" not in received
+    assert "model provider" in received["error"]["message"]
+    assert SECRET_KEY not in response.text
+    conversation = director.get(f"/api/conversations/{received['meta']['conversation_id']}")
+    assert [m["role"] for m in conversation.json()["messages"]] == ["user"]

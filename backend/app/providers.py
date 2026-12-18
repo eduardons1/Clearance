@@ -63,13 +63,16 @@ def embed(texts: list[str]) -> list[list[float]]:
     """One vector per text, in input order."""
     s = _settings()
     openai_itself = s.embedding_provider == "openai" and s.embedding_base_url is None
-    response = _embedding_client().embeddings.create(
-        model=s.embedding_model,
-        input=texts,
-        # OpenAI's own API shortens text-embedding-3 vectors to any size; other servers
-        # (a custom base URL) may reject the field for models that cannot shorten
-        dimensions=EMBEDDING_DIM if openai_itself else openai.omit,
-    )
+    try:
+        response = _embedding_client().embeddings.create(
+            model=s.embedding_model,
+            input=texts,
+            # OpenAI's own API shortens text-embedding-3 vectors to any size; other servers
+            # (a custom base URL) may reject the field for models that cannot shorten
+            dimensions=EMBEDDING_DIM if openai_itself else openai.omit,
+        )
+    except _SDK_ERRORS as error:
+        raise _provider_error(error) from error
     vectors = [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
     if vectors and len(vectors[0]) != EMBEDDING_DIM:
         # a ValueError's message becomes the document's visible failure reason
