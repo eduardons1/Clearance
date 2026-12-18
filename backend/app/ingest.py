@@ -97,7 +97,16 @@ def ingest(pool: ConnectionPool, document_id: UUID, embedding_model: str) -> Non
         ]
     except Exception as error:
         log.exception("Ingestion failed for document %s", document_id)
-        reason = str(error) if isinstance(error, ValueError) else f"Processing failed: {error}"
+        if isinstance(error, ValueError):
+            reason = str(error)
+        elif isinstance(error, providers.ProviderError):
+            # SDK messages can echo keys or URLs; documents.error is returned by the API
+            reason = (
+                "The embedding provider could not be reached or rejected the request."
+                " Check the embedding provider settings."
+            )
+        else:
+            reason = f"Processing failed: {error}"
         with pool.connection() as conn:
             conn.execute(
                 "UPDATE documents SET status = 'failed', error = %s WHERE id = %s",
