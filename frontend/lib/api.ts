@@ -7,11 +7,9 @@ export type Document = Schemas["Document"];
 export type DemoUser = Schemas["DemoUser"];
 export type Passage = Schemas["PassageDetail"];
 export type Citation = Schemas["Citation"];
-export type Message = Schemas["Message"];
-export type Conversation = Schemas["Conversation"];
 
 // The chat stream is SSE, which OpenAPI does not describe (contracts/api.md)
-export type ChatEvent =
+type ChatEvent =
   | { event: "meta"; data: { conversation_id: string; message_id: string } }
   | { event: "token"; data: { text: string } }
   | { event: "done"; data: { content: string; citations: Citation[]; not_found: boolean } }
@@ -24,7 +22,7 @@ export function demoUser(): string {
   return localStorage.getItem(DEMO_USER_KEY) ?? "analyst";
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -64,7 +62,6 @@ export const api = {
     await request(`/api/documents/${id}`, { method: "DELETE" });
   },
   passage: (id: string) => json<Passage>(`/api/passages/${id}`),
-  conversation: (id: string) => json<Conversation>(`/api/conversations/${id}`),
 };
 
 // EventSource cannot POST, so the stream is read from fetch and parsed here (R13)

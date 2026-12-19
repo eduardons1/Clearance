@@ -1,5 +1,5 @@
 import type { Citation } from "@/lib/api";
-import styles from "./Chat.module.css";
+import styles from "./CitationChip.module.css";
 
 export default function CitationChip({
   citation,
@@ -13,7 +13,7 @@ export default function CitationChip({
     <button
       type="button"
       className={removed ? `${styles.chip} ${styles.chipRemoved}` : styles.chip}
-      title={removed ? "Source no longer available" : citation.document_title}
+      title={removed ? "Source unavailable" : citation.document_title}
       onClick={() => onOpen(citation)}
     >
       {citation.marker}

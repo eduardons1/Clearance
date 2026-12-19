@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import DemoSwitcher from "@/components/DemoSwitcher";
+import { Geist } from "next/font/google";
+import Sidebar from "@/components/layout/Sidebar";
 import "./globals.css";
+
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-sans",
+});
 
 export const metadata: Metadata = {
   title: "Clearance",
@@ -14,14 +19,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={geist.variable}>
       <body>
-        <nav className="nav">
-          <Link href="/">Chat</Link>
-          <Link href="/documents">Documents</Link>
-          <DemoSwitcher />
-        </nav>
-        {children}
+        <div className="shell">
+          <Sidebar />
+          <div className="main">{children}</div>
+        </div>
       </body>
     </html>
   );

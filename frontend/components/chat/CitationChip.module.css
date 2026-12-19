@@ -1,0 +1,31 @@
+.chip {
+  display: inline-block;
+  min-width: 1.35rem;
+  margin: 0 0.15rem;
+  padding: 0 0.35rem;
+  border: 1px solid #3b4d7a;
+  border-radius: 999px;
+  background: #1b2744;
+  color: #bfdbfe;
+  font-size: 0.75rem;
+  line-height: 1.3rem;
+  vertical-align: text-top;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #93c5fd;
+  background: #243656;
+}
+
+.chipRemoved {
+  border-color: var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.chipRemoved:hover {
+  border-color: #555;
+  color: var(--text-muted);
+}
