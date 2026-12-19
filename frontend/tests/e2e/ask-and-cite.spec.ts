@@ -24,31 +24,33 @@ test("upload, ask, and open the cited passage", async ({ page, request }) => {
 
   await page.goto("/documents");
   // the switcher reloads the page as the chosen demo user
+  await page.getByRole("button", { name: "Signed in as" }).click();
   await Promise.all([
     page.waitForEvent("load"),
-    page.getByLabel("Signed in as").selectOption("director"),
+    page.getByRole("menuitemradio", { name: "Director" }).click(),
   ]);
-  await expect(page.getByLabel("Signed in as")).toHaveValue("director");
+  await expect(page.getByRole("button", { name: "Signed in as" })).toContainText("Director");
 
+  await page.getByRole("button", { name: "Upload document" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: `${title}.md`,
     mimeType: "text/markdown",
     buffer: Buffer.from(markdown),
   });
-  await page.getByRole("checkbox", { name: "all-employees" }).check();
+  await page.getByRole("checkbox", { name: "All employees" }).check();
   const uploaded = page.waitForResponse(
     (r) => r.request().method() === "POST" && r.url().endsWith("/api/documents"),
   );
-  await page.getByRole("button", { name: "Upload" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   const { id } = await (await uploaded).json();
 
   try {
     const row = page.getByRole("row", { name: new RegExp(title) });
-    await expect(row).toContainText("ready", { timeout: 2 * 60 * 1000 });
+    await expect(row).toContainText("Ready", { timeout: 2 * 60 * 1000 });
 
     await page.getByRole("link", { name: "Chat" }).click();
-    await page.getByPlaceholder("Ask a question…").fill(question);
-    await page.getByRole("button", { name: "Ask" }).click();
+    await page.getByPlaceholder("Ask Clearance").fill(question);
+    await page.getByRole("button", { name: "Send" }).click();
 
     // the chip appears once the answer is done and its citations are verified
     const chip = page.getByTitle(title).first();

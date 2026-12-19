@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Citation, type Passage } from "@/lib/api";
-import styles from "./Chat.module.css";
+import styles from "./SourcesPanel.module.css";
 
 export default function SourcesPanel({
   citation,
@@ -28,7 +28,10 @@ export default function SourcesPanel({
     };
   }, [citation]);
 
-  const location = [citation.heading_path, citation.page != null && `page ${citation.page}`]
+  const location = [
+    citation.heading_path,
+    citation.page != null && `page ${citation.page}`,
+  ]
     .filter(Boolean)
     .join(" · ");
 

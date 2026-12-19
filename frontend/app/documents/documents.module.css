@@ -1,80 +1,235 @@
 .page {
-  max-width: 960px;
+  height: 100%;
+  overflow-y: auto;
+  padding: 1.75rem 2rem 2rem;
+}
+
+.inner {
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 1.5rem;
 }
 
-.upload {
+.header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 1rem;
-  padding: 1rem;
-  margin-bottom: 1.5rem;
-  border: 1px solid #ddd;
-  border-radius: 8px;
+  margin-bottom: 1.35rem;
 }
 
-.groups {
+.page h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.count {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-md);
+}
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f4f5;
+  color: #111;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.send:hover {
+  background: #e4e4e7;
+}
+
+.filters {
   display: flex;
   gap: 0.75rem;
-  border: none;
-  padding: 0;
-  margin: 0;
+  margin-bottom: 1.1rem;
 }
 
-.groups legend {
-  float: left;
-  margin-right: 0.75rem;
-  font-weight: 600;
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  max-width: 360px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #141414;
+  color: var(--text-faint);
 }
 
-.hint {
-  color: #666;
-  margin: 0;
+.search svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.search input,
+.filters select {
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+
+.filters select {
+  width: 220px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #141414;
+}
+
+.empty,
+.footer,
+.notice {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.footer {
+  margin: 1rem 0 0;
+}
+
+.notice {
+  color: #86efac;
 }
 
 .message {
-  color: #a11;
-  margin: 0;
-  flex-basis: 100%;
+  color: var(--danger);
+  margin: 0 0 0.75rem;
 }
 
 .table {
   width: 100%;
   border-collapse: collapse;
+  font-size: var(--text-md);
 }
 
 .table th,
 .table td {
   text-align: left;
-  padding: 0.5rem;
-  border-bottom: 1px solid #eee;
-  vertical-align: top;
+  padding: 0.85rem 0.4rem;
+  border-bottom: 1px solid #222;
+  vertical-align: middle;
 }
 
-.processing,
-.ready,
-.failed {
-  padding: 0.1rem 0.5rem;
+.table th {
+  color: var(--text-faint);
+  font-weight: 500;
+  font-size: var(--text-sm);
+}
+
+.titleCell {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.kind {
+  display: grid;
+  place-items: center;
+  min-width: 2.6rem;
+  height: 1.7rem;
+  padding: 0 0.35rem;
+  border-radius: 6px;
+  background: #242424;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.dot {
+  width: 0.45rem;
+  height: 0.45rem;
   border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.processing {
-  background: #fff4d6;
+  background: currentColor;
 }
 
 .ready {
-  background: #dff3e4;
+  color: #4ade80;
+}
+
+.processing {
+  color: #fbbf24;
 }
 
 .failed {
-  background: #fbe0e0;
+  color: #f87171;
+}
+
+.sent {
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .reason {
-  color: #a11;
-  font-size: 0.85rem;
-  margin-top: 0.25rem;
+  display: block;
+  color: var(--danger);
+  font-size: var(--text-xs);
+  margin-top: 0.15rem;
+}
+
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.15rem;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.iconButton svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+button.iconButton:hover {
+  background: #1c1c1c;
+  color: var(--text);
+}
+
+@media (max-width: 800px) {
+  .page {
+    padding: 3.75rem 1rem 1.5rem;
+  }
+
+  .header,
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search,
+  .filters select {
+    max-width: none;
+    width: 100%;
+  }
 }

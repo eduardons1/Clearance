@@ -1,0 +1,97 @@
+.composer {
+  position: relative;
+  width: 100%;
+  max-width: var(--composer-max);
+  padding: 0.7rem 3.4rem 0.7rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-composer);
+  background: var(--bg-composer);
+}
+
+.composer:focus-within {
+  border-color: #4a4a4a;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 24px;
+  max-height: 200px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-base);
+  line-height: 24px;
+  outline: none;
+  scrollbar-width: none;
+}
+
+.input::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.scrolls {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.scrolls::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}
+
+.actions {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.45rem;
+  display: flex;
+}
+
+.send {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.send:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.send:active:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.send:disabled {
+  background: var(--accent-disabled);
+  cursor: default;
+}
+
+.send svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.pauseMark {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: #fff;
+}

@@ -1,27 +1,85 @@
+:root {
+  --bg: #0d0d0d;
+  --bg-sidebar: #000000;
+  --bg-elevated: #212121;
+  --bg-composer: #2f2f2f;
+  --bg-hover: #1a1a1a;
+  --bg-active: #2a2a2a;
+  --bg-user: #2f2f2f;
+  --border: #3a3a3a;
+  --border-subtle: #2a2a2a;
+  --text: #ececec;
+  --text-muted: #b4b4b4;
+  --text-faint: #8e8e8e;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-disabled: #4b5563;
+  --avatar: #10a37f;
+  --danger: #f87171;
+  --mark: #3d4a1f;
+  --sidebar-width: 260px;
+  --composer-max: 768px;
+  --radius-composer: 28px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-base: 16px;
+  --text-welcome: 28px;
+  --leading: 1.6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: var(--text-base);
+  line-height: var(--leading);
 }
 
-.nav {
+button,
+textarea,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shell {
   display: flex;
-  gap: 1rem;
-  padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid #ddd;
+  height: 100vh;
+  overflow: hidden;
 }
 
-.demo {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-left: auto;
+.main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
 }
 
-.badge {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: #fde68a;
-  color: #78350f;
-  font-size: 0.8rem;
-  font-weight: 600;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
