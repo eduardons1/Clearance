@@ -7,6 +7,7 @@ name: clearance
 services:
   postgres:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: clearance
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
@@ -21,6 +22,7 @@ services:
 
   api:
     build: ../backend
+    restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgresql://clearance:${POSTGRES_PASSWORD}@postgres:5432/clearance
@@ -40,6 +42,7 @@ services:
 
   web:
     build: ../frontend
+    restart: unless-stopped
     ports:
       - "3000:3000"
     depends_on:
@@ -47,6 +50,7 @@ services:
 
   ollama:
     image: ollama/ollama
+    restart: unless-stopped
     profiles: [local]
     volumes:
       - ollama:/root/.ollama
@@ -56,13 +60,20 @@ services:
       timeout: 3s
       retries: 10
 
-  # One-shot: pulls the default models into the ollama volume, then exits
+  # One-shot: pulls the default models missing from the ollama volume, then exits. Models
+  # already there are not checked against the registry, so later starts work offline.
   ollama-pull:
     image: ollama/ollama
     profiles: [local]
     environment:
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["sh", "-c", "ollama pull bge-m3 && ollama pull qwen3:8b"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        for model in bge-m3 qwen3:8b; do
+          ollama show "$$model" >/dev/null 2>&1 || ollama pull "$$model" || exit 1
+        done
     depends_on:
       ollama:
         condition: service_healthy
