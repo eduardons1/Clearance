@@ -107,3 +107,79 @@ def test_employee_without_may_upload_cannot_upload(app: TestClient):
         data={"groups": ["all-employees"]},
     )
     assert response.status_code == 403
+    assert employee.get("/api/documents").json() == []
+
+    unsupported = employee.post(
+        "/api/documents",
+        files={"file": ("note.exe", b"MZ", "application/octet-stream")},
+        data={"groups": ["all-employees"]},
+    )
+    assert unsupported.status_code == 403
+    assert employee.get("/api/documents").json() == []
+
+
+def test_reset_key_invalidates_the_old_password(app: TestClient):
+    activate_director(app)
+    invited = invite_employee(app)
+    employee_client(app, "alex", invited["key"])
+
+    reset = app.post(f"/api/admin/users/{invited['id']}/reset-key")
+    assert reset.status_code == 200
+
+    login = app.post(
+        "/api/login", json={"username": "alex", "password": EMPLOYEE_PASSWORD}
+    )
+    assert login.status_code == 401
+
+
+def test_reset_key_lets_the_user_choose_a_new_password(app: TestClient):
+    activate_director(app)
+    invited = invite_employee(app)
+    employee_client(app, "alex", invited["key"])
+
+    reset = app.post(f"/api/admin/users/{invited['id']}/reset-key")
+    assert reset.status_code == 200
+    new_key = reset.json()["key"]
+    new_password = "new-employee-password"
+
+    activated = app.post(
+        "/api/activate/invite",
+        json={"username": "alex", "key": new_key, "password": new_password},
+    )
+    assert activated.status_code == 200
+
+    app.post("/api/logout")
+    login = app.post("/api/login", json={"username": "alex", "password": new_password})
+    assert login.status_code == 200
+
+
+def test_reset_account_shows_as_pending(app: TestClient):
+    activate_director(app)
+    invited = invite_employee(app)
+    employee_client(app, "alex", invited["key"])
+
+    reset = app.post(f"/api/admin/users/{invited['id']}/reset-key")
+    assert reset.status_code == 200
+
+    users = {row["username"]: row for row in app.get("/api/admin/users").json()}
+    assert users["alex"]["pending"] is True
+
+
+def test_director_can_be_deactivated_when_another_exists(app: TestClient):
+    activate_director(app)
+    invited = app.post(
+        "/api/admin/users",
+        json={
+            "username": "second-director",
+            "role": "director",
+            "may_upload": True,
+            "groups": [],
+        },
+    )
+    assert invited.status_code == 201
+    second = employee_client(app, "second-director", invited.json()["key"])
+    second_id = invited.json()["id"]
+
+    deactivated = app.post(f"/api/admin/users/{second_id}/deactivate")
+    assert deactivated.status_code == 200
+    assert second.get("/api/me").status_code == 401

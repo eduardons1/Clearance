@@ -1,6 +1,6 @@
 """User rows. Reads return the stored password hash; callers never log it."""
 
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from psycopg_pool import ConnectionPool
@@ -38,17 +38,6 @@ def active_director_exists(pool: ConnectionPool) -> bool:
     return row is not None
 
 
-def count_active_directors(pool: ConnectionPool) -> int:
-    with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT count(*) FROM users"
-            " WHERE role = 'director' AND active AND password_hash IS NOT NULL"
-        ).fetchone()
-    if row is None:
-        return 0
-    return int(row[0])
-
-
 def get_user_by_id(pool: ConnectionPool, user_id: UUID) -> tuple[Any, ...] | None:
     with pool.connection() as conn:
         return conn.execute(
@@ -84,12 +73,34 @@ def set_user_active(
 ) -> None:
     with pool.connection() as conn, conn.transaction():
         conn.execute("UPDATE users SET active = %s WHERE id = %s", (active, user_id))
-        if not active:
-            conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
-            conn.execute("DELETE FROM invites WHERE user_id = %s", (user_id,))
         record_audit(
             conn,
             action="user_activated" if active else "user_deactivated",
             actor_id=actor_id,
             target_id=user_id,
         )
+
+
+def deactivate_user(
+    pool: ConnectionPool, *, user_id: UUID, actor_id: UUID
+) -> Literal["ok", "last_director"]:
+    """Deactivate the account unless it is the last director who can still sign in."""
+    with pool.connection() as conn, conn.transaction():
+        directors = conn.execute(
+            "SELECT id FROM users"
+            " WHERE role = 'director' AND active AND password_hash IS NOT NULL"
+            " FOR UPDATE"
+        ).fetchall()
+        director_ids = {row[0] for row in directors}
+        if user_id in director_ids and len(director_ids) == 1:
+            return "last_director"
+        conn.execute("UPDATE users SET active = false WHERE id = %s", (user_id,))
+        conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+        conn.execute("DELETE FROM invites WHERE user_id = %s", (user_id,))
+        record_audit(
+            conn,
+            action="user_deactivated",
+            actor_id=actor_id,
+            target_id=user_id,
+        )
+    return "ok"
