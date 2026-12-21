@@ -56,7 +56,8 @@ def test_reindex_re_embeds_in_place_and_keeps_citations_valid(
 
     # the deployment sets a new EMBEDDING_MODEL and restarts the API
     with TestClient(create_app(replace(settings, embedding_model=NEW_MODEL))) as restarted:
-        hr = TestClient(restarted.app, headers={"X-Demo-User": "hr"})
+        hr = TestClient(restarted.app, base_url="http://localhost")
+        hr.cookies.update(client_for("hr").cookies)
         assert hr.get("/api/health").json()["index_ready"] is False
         assert ask(hr, question).status_code == 409
 

@@ -39,16 +39,16 @@ def test_seed_loads_every_manifest_entry_with_its_groups(
 
 
 def test_seed_does_nothing_when_documents_exist(
-    app: TestClient, fake_llm: FakeLLM, settings: Settings
+    client_for, fake_llm: FakeLLM, settings: Settings
 ):
-    upload = app.post(
+    hr = client_for("hr")
+    upload = hr.post(
         "/api/documents",
-        headers={"X-Demo-User": "hr"},
         files={"file": ("note.md", b"# Note\n\nHello.\n", "text/markdown")},
         data={"groups": ["hr"]},
     )
     assert upload.status_code == 201
 
-    seed(app.app.state.pool, settings.embedding_model)  # type: ignore[attr-defined]
+    seed(hr.app.state.pool, settings.embedding_model)  # type: ignore[attr-defined]
 
     assert list(documents(settings)) == ["note"]

@@ -36,6 +36,8 @@ def upload_document(
     content = file.file.read()
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "The file is larger than 50 MB.")
+    if not user.may_upload:
+        raise HTTPException(403, "You cannot upload documents.")
     if not groups:
         raise HTTPException(400, "Choose at least one group that may read this document.")
     not_held = sorted(set(groups) - set(user.groups))
