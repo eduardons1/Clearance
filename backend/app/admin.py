@@ -57,7 +57,10 @@ def seed_demo() -> None:
             loaded = seed(pool, settings.embedding_model, str(row[0]))
         except RuntimeError as error:
             raise SystemExit(str(error)) from error
-    print(f"Loaded {loaded} demo documents. Invite the demo users from /admin.")
+    print(
+        f"Loaded {loaded} demo documents and added the director to the demo groups."
+        " Invite the demo users from /admin."
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

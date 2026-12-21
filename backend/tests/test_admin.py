@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from conftest import activate_director
+from conftest import activate_director, make_client
 
 EMPLOYEE_PASSWORD = "employee-password"
 
@@ -183,3 +183,18 @@ def test_director_can_be_deactivated_when_another_exists(app: TestClient):
     deactivated = app.post(f"/api/admin/users/{second_id}/deactivate")
     assert deactivated.status_code == 200
     assert second.get("/api/me").status_code == 401
+
+
+def test_deactivated_employee_can_be_reactivated(app: TestClient):
+    activate_director(app)
+    invited = invite_employee(app)
+    employee_client(app, "alex", invited["key"])
+    assert app.post(f"/api/admin/users/{invited['id']}/deactivate").status_code == 200
+
+    reactivated = app.post(f"/api/admin/users/{invited['id']}/activate")
+    assert reactivated.status_code == 200
+    assert reactivated.json()["active"] is True
+    again = make_client(app).post(
+        "/api/login", json={"username": "alex", "password": EMPLOYEE_PASSWORD}
+    )
+    assert again.status_code == 200

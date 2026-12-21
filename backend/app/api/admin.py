@@ -154,7 +154,7 @@ def deactivate(request: Request, user: DirectorUser, user_id: UUID) -> AdminUser
 def activate(request: Request, user: DirectorUser, user_id: UUID) -> AdminUser:
     pool = pool_of(request)
     _user_or_404(pool, user_id)
-    user_store.set_user_active(pool, user_id=user_id, active=True, actor_id=_actor(user))
+    user_store.activate_user(pool, user_id=user_id, actor_id=_actor(user))
     return _admin_user(pool, user_store.get_user_by_id(pool, user_id))  # type: ignore[arg-type]
 
 
