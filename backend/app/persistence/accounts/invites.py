@@ -60,6 +60,7 @@ def replace_invite(
             "INSERT INTO invites (user_id, key_hash, expires_at) VALUES (%s, %s, %s)",
             (user_id, key_hash, expires_at),
         )
+        conn.execute("UPDATE users SET password_hash = NULL WHERE id = %s", (user_id,))
         delete_user_sessions_in(conn, user_id)
         record_audit(conn, action="invite_replaced", actor_id=actor_id, target_id=user_id)
 

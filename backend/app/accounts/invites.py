@@ -54,7 +54,7 @@ def invite_user(
 def reset_invite_key(
     pool: ConnectionPool, *, user_id: UUID, actor_id: UUID | None
 ) -> str:
-    """Replace the invite key and end existing sessions. Returns the new key once."""
+    """Replace the invite key, clear the password, and end existing sessions."""
     user = user_store.get_user_by_id(pool, user_id)
     if user is None:
         raise ValueError("Unknown user.")
