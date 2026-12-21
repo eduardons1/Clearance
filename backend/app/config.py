@@ -8,19 +8,10 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-LLM_PROVIDERS = {"anthropic", "openai", "openrouter", "ollama", "openai_compatible"}
-EMBEDDING_PROVIDERS = {"ollama", "openai"}
+LLM_PROVIDERS = {"ollama"}
+EMBEDDING_PROVIDERS = {"ollama"}
 
 OLLAMA_URL = "http://ollama:11434/v1"
-# None means the provider SDK's own default endpoint
-LLM_BASE_URLS: dict[str, str | None] = {
-    "anthropic": None,
-    "openai": None,
-    "openrouter": "https://openrouter.ai/api/v1",
-    "ollama": OLLAMA_URL,
-    "openai_compatible": None,
-}
-EMBEDDING_BASE_URLS: dict[str, str | None] = {"ollama": OLLAMA_URL, "openai": None}
 
 
 @dataclass(frozen=True)
@@ -28,12 +19,10 @@ class Settings:
     database_url: str
     llm_provider: str
     llm_model: str
-    llm_base_url: str | None
-    llm_api_key: str | None
+    llm_base_url: str
     embedding_provider: str
     embedding_model: str
-    embedding_base_url: str | None
-    embedding_api_key: str | None
+    embedding_base_url: str
     retrieval_min_similarity: float
 
 
@@ -54,10 +43,6 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         raise SystemExit("DATABASE_URL is not set.")
 
     llm_provider = choice("LLM_PROVIDER", "ollama", LLM_PROVIDERS)
-    llm_base_url = get("LLM_BASE_URL") or LLM_BASE_URLS[llm_provider]
-    if llm_provider == "openai_compatible" and not llm_base_url:
-        raise SystemExit("LLM_PROVIDER=openai_compatible requires LLM_BASE_URL.")
-
     embedding_provider = choice("EMBEDDING_PROVIDER", "ollama", EMBEDDING_PROVIDERS)
 
     raw_similarity = get("RETRIEVAL_MIN_SIMILARITY", "0.45")
@@ -70,11 +55,9 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
         database_url=database_url,
         llm_provider=llm_provider,
         llm_model=get("LLM_MODEL", "qwen3:8b"),
-        llm_base_url=llm_base_url,
-        llm_api_key=get("LLM_API_KEY") or None,
+        llm_base_url=get("LLM_BASE_URL") or OLLAMA_URL,
         embedding_provider=embedding_provider,
         embedding_model=get("EMBEDDING_MODEL", "bge-m3"),
-        embedding_base_url=get("EMBEDDING_BASE_URL") or EMBEDDING_BASE_URLS[embedding_provider],
-        embedding_api_key=get("EMBEDDING_API_KEY") or None,
+        embedding_base_url=get("EMBEDDING_BASE_URL") or OLLAMA_URL,
         retrieval_min_similarity=retrieval_min_similarity,
     )

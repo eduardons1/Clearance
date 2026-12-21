@@ -139,9 +139,8 @@ Every new question searches again with the user's current groups, so access remo
 ## Configuration
 
 Everything is set in `deploy/.env`. [`deploy/.env.example`](deploy/.env.example) documents each
-variable. The active settings are Ollama for both answers and embeddings. The example file also
-contains commented blocks for other providers. Leave them commented: other answer models are the
-next item on the roadmap, not this setup.
+variable. Answers and embeddings run only through Ollama. Any other `LLM_PROVIDER` or
+`EMBEDDING_PROVIDER` stops the process at startup.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -191,18 +190,13 @@ One check remains on the local demo: unanswered questions return "not found", a 
 question over an English document gets a cited Portuguese answer, and a 50-page text document
 becomes `ready` within two minutes. After that, the product work is:
 
-1. **Any other answer model.** Keep local `bge-m3` embeddings and let the answer model be
-   chosen freely (ChatGPT, Claude, Gemini, OpenRouter, OpenCode, Llama, Mistral).
-2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
+1. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
    calibrated "not found" threshold. Publish the numbers.
-3. **Real sign-in.** Replace the demo user picker with OIDC; groups come from the identity
-   token.
-4. **Real sources.** Google Drive connector with permission sync, a job queue for ingestion, and
+2. **Real sources.** Google Drive connector with permission sync, a job queue for ingestion, and
    OCR for scanned PDFs.
-5. **Agents and audit.** MCP server, query log, audit log, and an admin view of access.
+3. **Agents and audit.** MCP server, query log, audit log, and an admin view of access.
 
-The permission filter in SQL stays the same through every step. Only the answer model, the
-identity source, and the document sources change.
+The permission filter in SQL stays the same through every step. Only the document sources change.
 
 ---
 

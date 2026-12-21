@@ -1,7 +1,7 @@
 # Usage, from the repository root:
 #   Copy-Item deploy/.env.example deploy/.env
 #   docker compose -f deploy/docker-compose.yml --profile local up --build
-# Drop "--profile local" when LLM and embeddings come from a remote provider.
+# --profile local is required: answers and embeddings run in Ollama.
 name: clearance
 
 services:
@@ -33,8 +33,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      # Local uploads embed through Ollama, so the models must be pulled first.
-      # Ignored when the local profile is off.
+      # Uploads embed through Ollama, so the models must be pulled first.
       ollama-pull:
         condition: service_completed_successfully
         required: false

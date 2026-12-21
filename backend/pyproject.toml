@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "Permission-aware RAG API: answers only from documents the user's groups may read, with cited passages"
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic",
     "argon2-cffi",
     "docling",
     "fastapi",

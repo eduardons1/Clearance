@@ -1,12 +1,10 @@
-"""Citation markers, question rewriting (research R1, R3) and model providers (US3)."""
+"""Citation markers, question rewriting (research R1, R3) and the local Ollama provider."""
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
-import anthropic
 import httpx2  # the SDKs' own httpx; TestClient uses httpx
 import openai
 import pytest
@@ -21,7 +19,7 @@ from conftest import FakeLLM
 
 # captured at import, before the fake_llm fixture replaces it
 REAL_STREAM_ANSWER = providers.stream_answer
-REQUEST = httpx2.Request("POST", "http://provider.test/v1")
+REQUEST = httpx2.Request("POST", "http://ollama:11434/v1")
 SECRET_KEY = "sk-secret-0042"
 
 
@@ -118,12 +116,12 @@ def test_rewrite_sees_prior_questions_and_no_earlier_answers(fake_llm: FakeLLM):
     assert "OTHER-ANSWER-TEXT" not in prompt
 
 
-# --- providers (spec US3): the SDKs are replaced at the client, so the real branching,
-# request shape and error mapping in app.providers run
+# --- providers: the SDK is replaced at the client, so the real request shape
+# and error mapping in app.providers run
 
 
-def use_provider(monkeypatch: pytest.MonkeyPatch, settings: Settings, provider: str) -> None:
-    configured = replace(settings, llm_provider=provider, llm_model="model-x")
+def use_ollama(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> None:
+    configured = replace(settings, llm_model="model-x")
     monkeypatch.setattr(providers, "_settings", lambda: configured)
 
 
@@ -134,71 +132,23 @@ def raising(error: Exception) -> Callable[..., Any]:
     return call
 
 
-@pytest.fixture
-def anthropic_calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, dict[str, Any]]]:
-    calls: list[tuple[str, dict[str, Any]]] = []
-
-    @contextmanager
-    def stream(**kwargs: Any) -> Iterator[Any]:
-        calls.append(("stream", kwargs))
-        yield SimpleNamespace(text_stream=iter(["Twenty ", "days [1]."]))
-
-    def create(**kwargs: Any) -> Any:
-        calls.append(("create", kwargs))
-        return SimpleNamespace(content=[SimpleNamespace(type="text", text="Rewritten?")])
-
-    client = SimpleNamespace(messages=SimpleNamespace(stream=stream, create=create))
-    monkeypatch.setattr(providers, "_llm_anthropic", lambda: client)
-    monkeypatch.setattr(providers, "_llm_openai", raising(AssertionError("OpenAI SDK used")))
-    return calls
-
-
-def test_anthropic_provider_routes_to_the_anthropic_sdk(
-    monkeypatch: pytest.MonkeyPatch, settings: Settings, anthropic_calls: list[Any]
-):
-    use_provider(monkeypatch, settings, "anthropic")
-
-    assert "".join(providers.stream_answer("SYSTEM", "USER")) == "Twenty days [1]."
-    assert providers.complete("SYSTEM", "USER") == "Rewritten?"
-
-    assert [name for name, _ in anthropic_calls] == ["stream", "create"]
-    for _, kwargs in anthropic_calls:
-        assert kwargs["model"] == "model-x"
-        assert kwargs["system"] == "SYSTEM"
-        assert kwargs["messages"] == [{"role": "user", "content": "USER"}]
-
-
 @pytest.mark.parametrize(
-    ("provider", "error"),
+    "error",
     [
-        ("openai", openai.APIConnectionError(request=REQUEST)),
-        ("openai", openai.APITimeoutError(request=REQUEST)),
-        (
-            "openai",
-            openai.AuthenticationError(
-                f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
-            ),
-        ),
-        ("anthropic", anthropic.APIConnectionError(request=REQUEST)),
-        (
-            "anthropic",
-            anthropic.AuthenticationError(
-                f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
-            ),
+        openai.APIConnectionError(request=REQUEST),
+        openai.APITimeoutError(request=REQUEST),
+        openai.AuthenticationError(
+            f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
         ),
     ],
 )
 def test_sdk_errors_become_one_provider_error(
-    monkeypatch: pytest.MonkeyPatch, settings: Settings, provider: str, error: Exception
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, error: Exception
 ):
-    use_provider(monkeypatch, settings, provider)
+    use_ollama(monkeypatch, settings)
     failing = raising(error)
-    client = SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=failing)),
-        messages=SimpleNamespace(stream=failing, create=failing),
-    )
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=failing)))
     monkeypatch.setattr(providers, "_llm_openai", lambda: client)
-    monkeypatch.setattr(providers, "_llm_anthropic", lambda: client)
 
     with pytest.raises(providers.ProviderError):
         list(providers.stream_answer("SYSTEM", "USER"))
@@ -214,7 +164,7 @@ def test_provider_failure_streams_an_error_and_stores_no_answer(
     director = client_for("director")
     uploaded = upload(director, "vacation.md", VACATION, "text/markdown", ["all-employees"])
     assert uploaded.status_code == 201
-    use_provider(monkeypatch, settings, "openai")
+    use_ollama(monkeypatch, settings)
     monkeypatch.setattr(providers, "stream_answer", REAL_STREAM_ANSWER)
     rejected = openai.AuthenticationError(
         f"bad key {SECRET_KEY}", response=httpx2.Response(401, request=REQUEST), body=None
@@ -234,11 +184,8 @@ def test_provider_failure_streams_an_error_and_stores_no_answer(
     assert [m["role"] for m in conversation.json()["messages"]] == ["user"]
 
 
-@pytest.mark.parametrize(("provider", "expected"), [("ollama", "none"), ("openai", openai.omit)])
-def test_reasoning_is_turned_off_only_for_ollama(
-    monkeypatch: pytest.MonkeyPatch, settings: Settings, provider: str, expected: object
-):
-    use_provider(monkeypatch, settings, provider)
+def test_reasoning_is_turned_off_for_ollama(monkeypatch: pytest.MonkeyPatch, settings: Settings):
+    use_ollama(monkeypatch, settings)
     sent: list[dict[str, Any]] = []
 
     def create(**kwargs: Any) -> Any:
@@ -250,7 +197,7 @@ def test_reasoning_is_turned_off_only_for_ollama(
     monkeypatch.setattr(providers, "_llm_openai", lambda: client)
 
     assert "".join(providers.stream_answer("SYSTEM", "USER")) == "Paris"
-    assert sent[0]["reasoning_effort"] == expected  # omit: the SDK drops the field
+    assert sent[0]["reasoning_effort"] == "none"
 
 
 # --- embeddings: the index stores 1024 dimensions (migrations/001_init.sql)
@@ -270,28 +217,17 @@ def fake_embedding_client(dimensions: int, sent: list[dict[str, Any]]) -> Any:
     return SimpleNamespace(embeddings=SimpleNamespace(create=create))
 
 
-@pytest.mark.parametrize(
-    ("provider", "base_url", "expected"),
-    [
-        ("openai", None, 1024),
-        ("openai", "http://vllm.test/v1", openai.omit),
-        ("ollama", "http://ollama:11434/v1", openai.omit),
-    ],
-)
-def test_only_openai_itself_is_asked_for_the_index_dimensions(
-    monkeypatch: pytest.MonkeyPatch,
-    settings: Settings,
-    provider: str,
-    base_url: str | None,
-    expected: object,
+def test_embeddings_do_not_request_a_dimension_override(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings
 ):
-    configured = replace(settings, embedding_provider=provider, embedding_base_url=base_url)
+    configured = replace(settings, embedding_model="bge-m3")
     monkeypatch.setattr(providers, "_settings", lambda: configured)
     sent: list[dict[str, Any]] = []
     monkeypatch.setattr(providers, "_embedding_client", lambda: fake_embedding_client(1024, sent))
 
     assert len(providers.embed(["a", "b"])) == 2
-    assert sent[0]["dimensions"] == expected  # omit: the SDK drops the field
+    assert sent[0]["model"] == "bge-m3"
+    assert "dimensions" not in sent[0]
 
 
 def test_wrong_embedding_size_fails_the_document_with_a_clear_reason(
