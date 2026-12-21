@@ -1,4 +1,10 @@
 {
+  "groups": {
+    "hr": "HR",
+    "finance": "Finance",
+    "leadership": "Leadership",
+    "engineering": "Engineering"
+  },
   "documents": [
     { "file": "vacation-policy.md", "title": "Vacation Policy", "groups": ["all-employees"] },
     { "file": "code-of-conduct.docx", "title": "Code of Conduct", "groups": ["all-employees"] },
