@@ -40,11 +40,13 @@ def active_director_exists(pool: ConnectionPool) -> bool:
 
 def count_active_directors(pool: ConnectionPool) -> int:
     with pool.connection() as conn:
-        (count,) = conn.execute(
+        row = conn.execute(
             "SELECT count(*) FROM users"
             " WHERE role = 'director' AND active AND password_hash IS NOT NULL"
         ).fetchone()
-    return int(count)
+    if row is None:
+        return 0
+    return int(row[0])
 
 
 def get_user_by_id(pool: ConnectionPool, user_id: UUID) -> tuple[Any, ...] | None:
