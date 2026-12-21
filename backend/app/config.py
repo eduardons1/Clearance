@@ -8,19 +8,15 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-LLM_PROVIDERS = {"ollama"}
-EMBEDDING_PROVIDERS = {"ollama"}
-
+# Any OpenAI-compatible server inside the network works; only Ollama is tested.
 OLLAMA_URL = "http://ollama:11434/v1"
 
 
 @dataclass(frozen=True)
 class Settings:
     database_url: str
-    llm_provider: str
     llm_model: str
     llm_base_url: str
-    embedding_provider: str
     embedding_model: str
     embedding_base_url: str
     retrieval_min_similarity: float
@@ -32,18 +28,9 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
     def get(name: str, default: str = "") -> str:
         return env.get(name, "").strip() or default
 
-    def choice(name: str, default: str, allowed: set[str]) -> str:
-        value = get(name, default)
-        if value not in allowed:
-            raise SystemExit(f"{name}={value} is not supported; use one of {sorted(allowed)}.")
-        return value
-
     database_url = get("DATABASE_URL")
     if not database_url:
         raise SystemExit("DATABASE_URL is not set.")
-
-    llm_provider = choice("LLM_PROVIDER", "ollama", LLM_PROVIDERS)
-    embedding_provider = choice("EMBEDDING_PROVIDER", "ollama", EMBEDDING_PROVIDERS)
 
     raw_similarity = get("RETRIEVAL_MIN_SIMILARITY", "0.45")
     try:
@@ -53,10 +40,8 @@ def load_settings(env: Mapping[str, str] = os.environ) -> Settings:
 
     return Settings(
         database_url=database_url,
-        llm_provider=llm_provider,
         llm_model=get("LLM_MODEL", "qwen3:8b"),
         llm_base_url=get("LLM_BASE_URL") or OLLAMA_URL,
-        embedding_provider=embedding_provider,
         embedding_model=get("EMBEDDING_MODEL", "bge-m3"),
         embedding_base_url=get("EMBEDDING_BASE_URL") or OLLAMA_URL,
         retrieval_min_similarity=retrieval_min_similarity,

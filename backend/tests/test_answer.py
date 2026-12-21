@@ -233,7 +233,7 @@ def test_embeddings_do_not_request_a_dimension_override(
 def test_wrong_embedding_size_fails_the_document_with_a_clear_reason(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, client_for: Callable[[str], TestClient]
 ):
-    configured = replace(settings, embedding_provider="ollama")
+    configured = settings
     monkeypatch.setattr(providers, "_settings", lambda: configured)
     monkeypatch.setattr(providers, "embed", REAL_EMBED)
     monkeypatch.setattr(providers, "_embedding_client", lambda: fake_embedding_client(1536, []))
@@ -263,7 +263,7 @@ def test_wrong_embedding_size_fails_the_document_with_a_clear_reason(
 def test_embedding_sdk_errors_become_one_provider_error(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, error: Exception
 ):
-    configured = replace(settings, embedding_provider="ollama")
+    configured = settings
     monkeypatch.setattr(providers, "_settings", lambda: configured)
     client = SimpleNamespace(embeddings=SimpleNamespace(create=raising(error)))
     monkeypatch.setattr(providers, "_embedding_client", lambda: client)
@@ -275,7 +275,7 @@ def test_embedding_sdk_errors_become_one_provider_error(
 def test_embedding_provider_failure_fails_the_document_with_a_fixed_reason(
     monkeypatch: pytest.MonkeyPatch, settings: Settings, client_for: Callable[[str], TestClient]
 ):
-    configured = replace(settings, embedding_provider="ollama")
+    configured = settings
     monkeypatch.setattr(providers, "_settings", lambda: configured)
     monkeypatch.setattr(providers, "embed", REAL_EMBED)
     rejected = openai.AuthenticationError(
@@ -305,7 +305,7 @@ def test_embedding_provider_failure_streams_an_error_and_stores_no_answer(
     director = client_for("director")
     uploaded = upload(director, "vacation.md", VACATION, "text/markdown", ["all-employees"])
     assert uploaded.status_code == 201
-    configured = replace(settings, embedding_provider="ollama")
+    configured = settings
     monkeypatch.setattr(providers, "_settings", lambda: configured)
     monkeypatch.setattr(providers, "embed", REAL_EMBED)
     rejected = openai.AuthenticationError(

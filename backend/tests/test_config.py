@@ -1,5 +1,4 @@
 import psycopg
-import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings, load_settings
@@ -8,21 +7,8 @@ from app.main import create_app
 BASE = {"DATABASE_URL": "postgresql://unused"}
 
 
-@pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "openai_compatible"])
-def test_remote_llm_provider_is_rejected(provider: str):
-    with pytest.raises(SystemExit, match="LLM_PROVIDER"):
-        load_settings({**BASE, "LLM_PROVIDER": provider})
-
-
-def test_remote_embedding_provider_is_rejected():
-    with pytest.raises(SystemExit, match="EMBEDDING_PROVIDER"):
-        load_settings({**BASE, "EMBEDDING_PROVIDER": "openai"})
-
-
-def test_default_providers_are_ollama():
+def test_defaults_point_at_local_ollama():
     settings = load_settings(BASE)
-    assert settings.llm_provider == "ollama"
-    assert settings.embedding_provider == "ollama"
     assert settings.llm_model == "qwen3:8b"
     assert settings.embedding_model == "bge-m3"
     assert settings.llm_base_url == "http://ollama:11434/v1"

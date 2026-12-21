@@ -80,7 +80,7 @@ def retrieve(
                 "top_k": TOP_K,
             },
         ).fetchall()
-    # shortcut(M1): gate on the best cosine similarity, uncalibrated; M1 gates on a
+    # shortcut(M2): gate on the best cosine similarity, uncalibrated; M2 gates on a
     # calibrated reranker score. RRF scores are rank-based and cannot express "nothing fits".
     if not rows or rows[0][6] < min_similarity:
         return []
