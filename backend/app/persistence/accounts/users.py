@@ -1,0 +1,93 @@
+"""User rows. Reads return the stored password hash; callers never log it."""
+
+from typing import Any
+from uuid import UUID
+
+from psycopg_pool import ConnectionPool
+
+from app.persistence.accounts.audit import record_audit
+from app.persistence.accounts.groups import add_memberships
+
+USER_COLUMNS = "id, username, password_hash, role, may_upload, active, created_at"
+
+
+def insert_user(
+    conn: Any,
+    *,
+    username: str,
+    password_hash: str | None,
+    role: str,
+    may_upload: bool,
+    group_keys: list[str],
+) -> UUID:
+    (user_id,) = conn.execute(
+        "INSERT INTO users (username, password_hash, role, may_upload)"
+        " VALUES (%s, %s, %s, %s) RETURNING id",
+        (username, password_hash, role, may_upload),
+    ).fetchone()
+    add_memberships(conn, user_id, group_keys)
+    return user_id
+
+
+def active_director_exists(pool: ConnectionPool) -> bool:
+    with pool.connection() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM users WHERE role = 'director' AND active AND password_hash IS NOT NULL"
+            " LIMIT 1"
+        ).fetchone()
+    return row is not None
+
+
+def count_active_directors(pool: ConnectionPool) -> int:
+    with pool.connection() as conn:
+        (count,) = conn.execute(
+            "SELECT count(*) FROM users"
+            " WHERE role = 'director' AND active AND password_hash IS NOT NULL"
+        ).fetchone()
+    return int(count)
+
+
+def get_user_by_id(pool: ConnectionPool, user_id: UUID) -> tuple[Any, ...] | None:
+    with pool.connection() as conn:
+        return conn.execute(
+            f"SELECT {USER_COLUMNS} FROM users WHERE id = %s",
+            (user_id,),
+        ).fetchone()
+
+
+def get_user_by_username(pool: ConnectionPool, username: str) -> tuple[Any, ...] | None:
+    with pool.connection() as conn:
+        return conn.execute(
+            f"SELECT {USER_COLUMNS} FROM users WHERE lower(username) = lower(%s)",
+            (username,),
+        ).fetchone()
+
+
+def list_users(pool: ConnectionPool) -> list[tuple[Any, ...]]:
+    with pool.connection() as conn:
+        return conn.execute(
+            f"SELECT {USER_COLUMNS} FROM users ORDER BY lower(username)"
+        ).fetchall()
+
+
+def set_password_hash(conn: Any, user_id: UUID, password_hash: str) -> None:
+    conn.execute(
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (password_hash, user_id),
+    )
+
+
+def set_user_active(
+    pool: ConnectionPool, *, user_id: UUID, active: bool, actor_id: UUID
+) -> None:
+    with pool.connection() as conn, conn.transaction():
+        conn.execute("UPDATE users SET active = %s WHERE id = %s", (active, user_id))
+        if not active:
+            conn.execute("DELETE FROM sessions WHERE user_id = %s", (user_id,))
+            conn.execute("DELETE FROM invites WHERE user_id = %s", (user_id,))
+        record_audit(
+            conn,
+            action="user_activated" if active else "user_deactivated",
+            actor_id=actor_id,
+            target_id=user_id,
+        )
