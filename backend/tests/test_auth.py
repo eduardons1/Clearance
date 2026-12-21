@@ -1,4 +1,4 @@
-"""Local sign-in: session cookie, forged demo header, expiry, deactivation, and login delay."""
+"""Local sign-in: session cookie, expiry, deactivation, and login delay."""
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -7,8 +7,8 @@ from app.config import Settings
 from conftest import DIRECTOR_PASSWORD, DIRECTOR_USERNAME, activate_director
 
 
-def test_local_mode_rejects_a_forged_demo_header(app: TestClient):
-    response = app.get("/api/me", headers={"X-Demo-User": "director"})
+def test_request_without_session_cookie_gets_401(app: TestClient):
+    response = app.get("/api/me")
     assert response.status_code == 401
 
 

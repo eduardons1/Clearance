@@ -10,10 +10,10 @@ from app.accounts.invites import activate_first_director, activate_invited_user
 from app.accounts.sessions import login, logout, start_session
 from app.accounts.tokens import SESSION_TTL
 from app.api.deps import pool_of
+from app.identity import SESSION_COOKIE
 
 router = APIRouter()
 
-SESSION_COOKIE = "clearance_session"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -43,6 +43,7 @@ def _activated(user_id: UUID, username: str) -> ActivatedUser:
     return ActivatedUser(id=user_id, username=username.strip())
 
 
+# shortcut(M1): without HTTPS the cookie is refused beyond localhost; M1 serves HTTPS in compose
 def _cookie_secure(request: Request) -> bool:
     host = (request.url.hostname or "").lower()
     return host not in LOCAL_HOSTS

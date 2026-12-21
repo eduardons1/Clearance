@@ -144,11 +144,9 @@ def set_groups(
 @router.post("/api/admin/users/{user_id}/deactivate")
 def deactivate(request: Request, user: DirectorUser, user_id: UUID) -> AdminUser:
     pool = pool_of(request)
-    row = _user_or_404(pool, user_id)
-    if row[3] == "director" and row[2] is not None and row[5]:
-        if user_store.count_active_directors(pool) <= 1:
-            raise HTTPException(400, "The last active director cannot be deactivated.")
-    user_store.set_user_active(pool, user_id=user_id, active=False, actor_id=_actor(user))
+    _user_or_404(pool, user_id)
+    if user_store.deactivate_user(pool, user_id=user_id, actor_id=_actor(user)) == "last_director":
+        raise HTTPException(400, "The last active director cannot be deactivated.")
     return _admin_user(pool, user_store.get_user_by_id(pool, user_id))  # type: ignore[arg-type]
 
 

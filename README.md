@@ -32,8 +32,10 @@ and every claim points at the passage it came from.
 | **Stale knowledge** | Deleted documents keep showing up in later answers | Deleting a document removes its passages at once |
 
 Answers and embeddings run locally through Ollama: Qwen3 with 8 billion parameters (`qwen3:8b`)
-writes the answers, and `bge-m3` builds the vectors. The first start downloads those models.
-After that, no request leaves the machine.
+writes the answers, and `bge-m3` builds the vectors. No AI vendor ever sees your documents,
+questions, or answers, and sign-in uses local accounts, not an outside identity provider. The
+internet is used only to download the images and the models; after that, Clearance runs with no
+internet access.
 
 ---
 
@@ -60,7 +62,22 @@ Open <http://localhost:3000/activate>, enter the one-time code, and choose a use
 password. After that, sign in at `/login`. The director invites other people from `/admin`.
 
 - On a CPU, an answer takes about a minute.
-- Do not expose Clearance to a network you do not trust until HTTPS is in place.
+- Until HTTPS is in place (next on the roadmap), sign-in works only at `localhost`: the session
+  cookie is HTTPS-only for any other address.
+
+## Reproduce the demo
+
+1. Run `python -m app.admin setup`, then open `/activate` and create the first director.
+2. Load the demo documents:
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml exec api python -m app.admin seed-demo
+   ```
+
+3. In `/admin`, invite `hr` with group `hr` and `analyst` with group `finance`. Activate each
+   key at `/activate` in a private window.
+4. Ask "What is the salary band for a senior engineer?" as `hr` (cited answer) and as
+   `analyst` ("not found").
 
 ---
 
@@ -139,15 +156,14 @@ Every new question searches again with the user's current groups, so access remo
 ## Configuration
 
 Everything is set in `deploy/.env`. [`deploy/.env.example`](deploy/.env.example) documents each
-variable. Answers and embeddings run only through Ollama. Any other `LLM_PROVIDER` or
-`EMBEDDING_PROVIDER` stops the process at startup.
+variable. Answers and embeddings run on local models only. Ollama is the tested runtime; another
+OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` and
+`EMBEDDING_BASE_URL`.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `LLM_PROVIDER` | `ollama` | Local answer model, served by Ollama |
 | `LLM_MODEL` | `qwen3:8b` | Qwen3 with 8 billion parameters, pulled by the `local` compose profile |
 | `LLM_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
-| `EMBEDDING_PROVIDER` | `ollama` | Local embeddings, served by Ollama |
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
 | `POSTGRES_PASSWORD` | | Database password used by compose |
@@ -190,13 +206,16 @@ One check remains on the local demo: unanswered questions return "not found", a 
 question over an English document gets a cited Portuguese answer, and a 50-page text document
 becomes `ready` within two minutes. After that, the product work is:
 
-1. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
+1. **Company network.** HTTPS in the compose stack, so the whole office can use Clearance and
+   not only `localhost`, and a verified run with the internet unplugged.
+2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
    calibrated "not found" threshold. Publish the numbers.
-2. **Real sources.** Google Drive connector with permission sync, a job queue for ingestion, and
-   OCR for scanned PDFs.
-3. **Agents and audit.** MCP server, query log, audit log, and an admin view of access.
+3. **Real sources.** More document sources, a job queue for ingestion, and OCR for scanned PDFs.
+4. **Agents and audit.** MCP server, query log, document-access audit, and an admin view of
+   access.
 
-The permission filter in SQL stays the same through every step. Only the document sources change.
+Models stay local and accounts stay in Clearance through every step. The permission filter in SQL
+stays the same; only the document sources change.
 
 ---
 

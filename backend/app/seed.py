@@ -1,8 +1,10 @@
-"""Loads demo-data/ for tests. Startup no longer seeds documents.
+"""Loads demo-data/ into an empty database for a demo or a test. Creates the
+manifest's groups; creates no accounts.
 
-Each manifest entry becomes a document uploaded by the Director, with the manifest's groups.
-An entry with no groups is stored with an empty allowed_principals, so nobody can read it:
-the upload route refuses that, and the demo's Acquisition Memo is the only such document.
+Each manifest entry becomes a document uploaded by the given director, with the
+manifest's groups. An entry with no groups is stored with an empty
+allowed_principals, so nobody can read it: the upload route refuses that, and the
+demo's Acquisition Memo is the only such document.
 """
 
 import hashlib
@@ -19,17 +21,25 @@ log = logging.getLogger(__name__)
 # <repo>/demo-data when run from a checkout; /demo-data in the container, where compose
 # mounts it (the app lives in /app/app there)
 DEMO_DATA = Path(__file__).resolve().parents[2] / "demo-data"
-DEMO_UPLOADER = "director"
 
 
-def seed(pool: ConnectionPool, embedding_model: str) -> None:
+def seed(pool: ConnectionPool, embedding_model: str, uploaded_by: str) -> int:
+    """Load the manifest documents. Returns how many documents were stored."""
     with pool.connection() as conn:
         if conn.execute("SELECT 1 FROM documents LIMIT 1").fetchone():
-            return
+            raise RuntimeError(
+                "Documents already exist; seed-demo runs only on an empty database."
+            )
     manifest = json.loads((DEMO_DATA / "manifest.json").read_text(encoding="utf-8"))
 
     document_ids = []
     with pool.connection() as conn, conn.transaction():
+        for key, name in manifest["groups"].items():
+            conn.execute(
+                "INSERT INTO account_groups (key, name) VALUES (%s, %s)"
+                " ON CONFLICT (key) DO NOTHING",
+                (key, name),
+            )
         for entry in manifest["documents"]:
             path = DEMO_DATA / entry["file"]
             content = path.read_bytes()
@@ -44,7 +54,7 @@ def seed(pool: ConnectionPool, embedding_model: str) -> None:
                     SUPPORTED_TYPES[path.suffix],
                     digest,
                     [f"group:{group}" for group in entry["groups"]],
-                    DEMO_UPLOADER,
+                    uploaded_by,
                 ),
             ).fetchone()  # type: ignore[misc]
             conn.execute("INSERT INTO document_blobs VALUES (%s, %s)", (document_id, content))
@@ -53,3 +63,4 @@ def seed(pool: ConnectionPool, embedding_model: str) -> None:
     log.info("Seeding %d demo documents", len(document_ids))
     for document_id in document_ids:
         ingest(pool, document_id, embedding_model)
+    return len(document_ids)
