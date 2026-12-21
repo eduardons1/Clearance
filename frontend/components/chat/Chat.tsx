@@ -6,8 +6,7 @@ import Composer from "@/components/chat/Composer";
 import SourcesPanel from "@/components/chat/SourcesPanel";
 import GhostFibers from "@/components/vendor/GhostFibers";
 import SignalOrb from "@/components/vendor/SignalOrb";
-import { api, chat, type Citation, type DemoUser } from "@/lib/api";
-import { roleLabel } from "@/lib/roles";
+import { api, chat, type Citation, type User } from "@/lib/api";
 import styles from "./Chat.module.css";
 
 type Turn = {
@@ -42,7 +41,7 @@ export default function Chat() {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<Citation | null>(null);
-  const [me, setMe] = useState<DemoUser | null>(null);
+  const [me, setMe] = useState<User | null>(null);
   const [fibers, setFibers] = useState<"visible" | "leaving" | "gone">("visible");
   const [rising, setRising] = useState(false);
   const [cover, setCover] = useState(false);
@@ -180,7 +179,7 @@ export default function Chat() {
   }
 
   const empty = turns.length === 0;
-  const cargo = me ? roleLabel(me.id, me.name) : null;
+  const cargo = me ? me.name : null;
   const welcome = cargo ? `How can I help you, ${cargo}?` : "How can I help you?";
 
   const composer = (

@@ -13,8 +13,10 @@ const markdown = `# Parking Policy
 ${fact} at the Riverside office. Reference ${code}.
 `;
 const question = "How many parking passes does every employee get per month?";
+const username = process.env.E2E_USERNAME ?? "director";
+const password = process.env.E2E_PASSWORD ?? "correct-horse-battery";
 
-test("upload, ask, and open the cited passage", async ({ page, request }) => {
+test("upload, ask, and open the cited passage", async ({ page }) => {
   // any console error or uncaught exception fails the run, not only broken assertions
   const errors: string[] = [];
   page.on("console", (message) => {
@@ -22,15 +24,13 @@ test("upload, ask, and open the cited passage", async ({ page, request }) => {
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto("/documents");
-  // the switcher reloads the page as the chosen demo user
-  await page.getByRole("button", { name: "Signed in as" }).click();
-  await Promise.all([
-    page.waitForEvent("load"),
-    page.getByRole("menuitemradio", { name: "Director" }).click(),
-  ]);
-  await expect(page.getByRole("button", { name: "Signed in as" })).toContainText("Director");
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(username);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("link", { name: "Documents" })).toBeVisible();
 
+  await page.getByRole("link", { name: "Documents" }).click();
   await page.getByRole("button", { name: "Upload document" }).click();
   await page.locator('input[type="file"]').setInputFiles({
     name: `${title}.md`,
@@ -64,9 +64,7 @@ test("upload, ask, and open the cited passage", async ({ page, request }) => {
     // soft: reported next to any earlier failure instead of hiding it
     expect.soft(errors, "browser console errors").toEqual([]);
     // leave the stack as it was, through the API: the page may be broken at this point
-    const deleted = await request.delete(`/api/documents/${id}`, {
-      headers: { "X-Demo-User": "director" },
-    });
+    const deleted = await page.request.delete(`/api/documents/${id}`);
     expect(deleted.status()).toBe(204);
   }
 });

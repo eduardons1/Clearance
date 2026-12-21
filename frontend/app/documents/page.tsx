@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import UploadForm from "@/components/documents/UploadForm";
-import { api, type DemoUser, type Document } from "@/lib/api";
+import { api, type Document, type User } from "@/lib/api";
 import { groupLabel, groupsLabel, sortGroups } from "@/lib/groups";
-import { roleLabel } from "@/lib/roles";
 import styles from "./documents.module.css";
 
 const STATUS: Record<string, string> = {
@@ -30,14 +29,14 @@ function sentLabel(iso: string, uploadedBy: string): string {
   const startThat = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const days = Math.round((startToday - startThat) / 86_400_000);
   const time = date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-  const who = roleLabel(uploadedBy, uploadedBy);
+  const who = uploadedBy;
   if (days === 0) return `Today, ${time} by ${who}`;
   if (days === 1) return `Yesterday, ${time} by ${who}`;
   return `${date.toLocaleDateString("en-US")}, ${time} by ${who}`;
 }
 
 export default function DocumentsPage() {
-  const [me, setMe] = useState<DemoUser | null>(null);
+  const [me, setMe] = useState<User | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -98,10 +97,12 @@ export default function DocumentsPage() {
             <h1>Documents</h1>
             <p className={styles.count}>{countLabel}</p>
           </div>
-          <button type="button" className={styles.send} onClick={() => setUploadOpen(true)}>
-            <span aria-hidden="true">↑</span>
-            Upload document
-          </button>
+          {me?.may_upload && (
+            <button type="button" className={styles.send} onClick={() => setUploadOpen(true)}>
+              <span aria-hidden="true">↑</span>
+              Upload document
+            </button>
+          )}
         </header>
 
         <div className={styles.filters}>
@@ -170,7 +171,12 @@ export default function DocumentsPage() {
                       {STATUS[document.status] ?? document.status}
                     </span>
                   </td>
-                  <td className={styles.sent}>{sentLabel(document.created_at, document.uploaded_by)}</td>
+                  <td className={styles.sent}>
+                    {sentLabel(
+                      document.created_at,
+                      document.uploaded_by === me?.id ? me.name : document.uploaded_by,
+                    )}
+                  </td>
                   <td>
                     <span className={styles.rowActions}>
                       <span className={styles.iconButton} title={groupsLabel(document.groups)}>

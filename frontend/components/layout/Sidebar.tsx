@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import DemoSwitcher from "@/components/layout/DemoSwitcher";
+import { useEffect, useState } from "react";
+import SessionFooter from "@/components/layout/SessionFooter";
+import { api } from "@/lib/api";
 import styles from "./Sidebar.module.css";
 
 function ChatIcon() {
@@ -35,6 +36,14 @@ function DocsIcon() {
 export default function Sidebar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [director, setDirector] = useState(false);
+
+  useEffect(() => {
+    api.me().then(
+      (me) => setDirector(me.role === "director"),
+      () => setDirector(false),
+    );
+  }, []);
 
   return (
     <>
@@ -61,7 +70,6 @@ export default function Sidebar() {
           <Link href="/" className={styles.wordmark} onClick={() => setOpen(false)}>
             Clearance
           </Link>
-          <span className={styles.badge}>Demo</span>
         </div>
         <nav className={styles.nav}>
           <Link
@@ -80,9 +88,18 @@ export default function Sidebar() {
             <DocsIcon />
             Documents
           </Link>
+          {director && (
+            <Link
+              href="/admin"
+              className={`${styles.link} ${pathname.startsWith("/admin") ? styles.active : ""}`}
+              onClick={() => setOpen(false)}
+            >
+              Admin
+            </Link>
+          )}
         </nav>
         <div className={styles.footer}>
-          <DemoSwitcher />
+          <SessionFooter />
         </div>
       </aside>
     </>
