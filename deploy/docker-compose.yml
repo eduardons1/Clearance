@@ -29,12 +29,11 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      # read by the startup seed when SEED_DEMO_DATA=true
       - ../demo-data:/demo-data:ro
     depends_on:
       postgres:
         condition: service_healthy
-      # Startup seeding embeds the demo documents, so the models must be pulled first.
+      # Local uploads embed through Ollama, so the models must be pulled first.
       # Ignored when the local profile is off.
       ollama-pull:
         condition: service_completed_successfully

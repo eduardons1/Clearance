@@ -11,10 +11,13 @@ app/                      # routes and global CSS only
   page.tsx
   globals.css
   documents/
+  login/
+  activate/
+  admin/
 components/
   chat/                   # Chat, Composer, CitationChip, SourcesPanel
   documents/              # UploadForm
-  layout/                 # Sidebar, DemoSwitcher
+  layout/                 # Sidebar, AppShell, SessionFooter
   vendor/                 # third-party visual components kept close to upstream
 lib/
   api.ts                  # typed fetch helpers and the SSE reader

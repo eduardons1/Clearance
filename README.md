@@ -49,22 +49,18 @@ Copy-Item deploy/.env.example deploy/.env      # macOS/Linux: cp deploy/.env.exa
 docker compose -f deploy/docker-compose.yml --profile local up --build
 ```
 
-Open <http://localhost:3000>, pick a demo user at the top right, and ask
-"What are the salary bands for senior engineers?":
+The first start pulls Qwen3 8B (`qwen3:8b`, 5.2 GB) and `bge-m3` (1.2 GB). Then create the
+first director:
 
-| Demo user | Groups | Result |
-|-----------|--------|--------|
-| HR Manager | all-employees, hr | A cited answer from *Salary Bands* |
-| Analyst | all-employees, finance | "Not found", and *Salary Bands* is not even listed |
-| Director | all five groups | Everything except the *Acquisition Memo*, which no group may read |
+```powershell
+docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
+```
 
-- The first start pulls Qwen3 8B (`qwen3:8b`, 5.2 GB) and `bge-m3` (1.2 GB) and loads the demo
-  documents.
+Open <http://localhost:3000/activate>, enter the one-time code, and choose a username and
+password. After that, sign in at `/login`. The director invites other people from `/admin`.
+
 - On a CPU, an answer takes about a minute.
-- The demo documents load only into an empty database. Set `SEED_DEMO_DATA=false` for your own
-  documents.
-- Demo identity is a local prototype: pick a user in the UI. Do not expose Clearance to a network
-  you do not trust.
+- Do not expose Clearance to a network you do not trust until HTTPS is in place.
 
 ---
 
@@ -91,7 +87,7 @@ Open <http://localhost:3000>, pick a demo user at the top right, and ask
 | Part | Stack | Role |
 |------|-------|------|
 | `backend/` | Python 3.12, FastAPI, psycopg, Docling | API, ingestion, retrieval, answers, reindex command |
-| `frontend/` | Next.js 16, React 19, TypeScript | Chat, sources panel, documents, demo user switcher |
+| `frontend/` | Next.js 16, React 19, TypeScript | Chat, sources panel, documents, login, admin |
 | Postgres | PostgreSQL 17 + pgvector | The only stateful service: documents, passages, vectors, conversations |
 | Ollama | `local` compose profile | Qwen3 8B answers and `bge-m3` embeddings |
 
@@ -128,7 +124,7 @@ If parsing or embedding fails, the document is marked `failed` with a reason and
 
 Search runs first, under the user's groups. The model only sees passages that search returned.
 
-1. **Question.** The user asks as a demo user, with that user's groups. Follow-ups stay in the same conversation.
+1. **Question.** The signed-in user asks, with that user's groups. Follow-ups stay in the same conversation.
 2. **Rewrite.** If there are earlier turns, Qwen3 8B rewrites the question from earlier questions only.
 3. **Embed.** `bge-m3` turns the question into a 1024-dimension vector.
 4. **Permission-filtered search.** One SQL query keeps only passages whose groups overlap the user's. Vector similarity and full-text search (which catches codes such as `CT-2024-0193`) are fused. The top 8 readable passages remain. Unreadable passages never leave Postgres.
@@ -155,8 +151,6 @@ next item on the roadmap, not this setup.
 | `EMBEDDING_PROVIDER` | `ollama` | Local embeddings, served by Ollama |
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
-| `SEED_DEMO_DATA` | `true` | Load `demo-data/` into an empty database on start |
-| `AUTH_MODE` / `DEMO_MODE` | `demo` / `true` | Demo identity; the API refuses to start in demo mode unless `DEMO_MODE=true` |
 | `POSTGRES_PASSWORD` | | Database password used by compose |
 
 - **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
@@ -168,7 +162,7 @@ next item on the roadmap, not this setup.
   docker compose -f deploy/docker-compose.yml exec api python -m app.reindex
   ```
 
-- **Starting over with the demo data.** Remove the database volume, then start as in
+- **Starting over.** Remove the database volume, then start as in
   [Getting started](#getting-started); the downloaded models are kept:
 
   ```powershell
