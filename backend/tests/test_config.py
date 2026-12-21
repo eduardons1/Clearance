@@ -8,14 +8,25 @@ from app.main import create_app
 BASE = {"DATABASE_URL": "postgresql://unused"}
 
 
-def test_openai_compatible_requires_base_url():
-    with pytest.raises(SystemExit, match="LLM_BASE_URL"):
-        load_settings({**BASE, "LLM_PROVIDER": "openai_compatible"})
+@pytest.mark.parametrize("provider", ["openai", "openrouter", "anthropic", "openai_compatible"])
+def test_remote_llm_provider_is_rejected(provider: str):
+    with pytest.raises(SystemExit, match="LLM_PROVIDER"):
+        load_settings({**BASE, "LLM_PROVIDER": provider})
 
-    settings = load_settings(
-        {**BASE, "LLM_PROVIDER": "openai_compatible", "LLM_BASE_URL": "http://vllm:8000/v1"}
-    )
-    assert settings.llm_base_url == "http://vllm:8000/v1"
+
+def test_remote_embedding_provider_is_rejected():
+    with pytest.raises(SystemExit, match="EMBEDDING_PROVIDER"):
+        load_settings({**BASE, "EMBEDDING_PROVIDER": "openai"})
+
+
+def test_default_providers_are_ollama():
+    settings = load_settings(BASE)
+    assert settings.llm_provider == "ollama"
+    assert settings.embedding_provider == "ollama"
+    assert settings.llm_model == "qwen3:8b"
+    assert settings.embedding_model == "bge-m3"
+    assert settings.llm_base_url == "http://ollama:11434/v1"
+    assert settings.embedding_base_url == "http://ollama:11434/v1"
 
 
 def _write_index_meta(database_url: str, embedding_model: str) -> None:
