@@ -43,6 +43,7 @@ def test_seed_loads_every_manifest_entry_with_its_groups(
     ]
     groups = {row["key"] for row in app.get("/api/admin/groups").json()}
     assert set(manifest["groups"]) <= groups
+    assert set(manifest["groups"]) <= set(app.get("/api/me").json()["groups"])
 
 
 def test_seed_refuses_when_documents_exist(
@@ -79,9 +80,11 @@ def test_director_can_delete_a_seeded_document(
     director_id = app.get("/api/me").json()["id"]
     seed(app.app.state.pool, settings.embedding_model, director_id)  # type: ignore[attr-defined]
 
+    # every document with a group is readable by the director, not only all-employees ones
     listed = app.get("/api/documents").json()
-    vacation = next(row for row in listed if row["title"] == "Vacation Policy")
-    deleted = app.delete(f"/api/documents/{vacation['id']}")
+    assert len(listed) == 10  # all but the no-group Acquisition Memo
+    salary = next(row for row in listed if row["title"] == "Salary Bands")  # group: hr
+    deleted = app.delete(f"/api/documents/{salary['id']}")
     assert deleted.status_code == 204
     titles = {row["title"] for row in app.get("/api/documents").json()}
-    assert "Vacation Policy" not in titles
+    assert "Salary Bands" not in titles

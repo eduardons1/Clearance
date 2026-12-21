@@ -67,13 +67,21 @@ password. After that, sign in at `/login`. The director invites other people fro
 
 ## Reproduce the demo
 
-1. Run `python -m app.admin setup`, then open `/activate` and create the first director.
+1. Create the first director, as in [Getting started](#getting-started):
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
+   ```
+
+   Then open `/activate` with the code.
 2. Load the demo documents:
 
    ```powershell
    docker compose -f deploy/docker-compose.yml exec api python -m app.admin seed-demo
    ```
 
+   This also adds the director to the demo groups, so the director can read and delete every
+   demo document except the Acquisition Memo, which has no group on purpose.
 3. In `/admin`, invite `hr` with group `hr` and `analyst` with group `finance`. Activate each
    key at `/activate` in a private window.
 4. Ask "What is the salary band for a senior engineer?" as `hr` (cited answer) and as

@@ -1,5 +1,5 @@
 """Loads demo-data/ into an empty database for a demo or a test. Creates the
-manifest's groups; creates no accounts.
+manifest's groups and adds the given director to them; creates no accounts.
 
 Each manifest entry becomes a document uploaded by the given director, with the
 manifest's groups. An entry with no groups is stored with an empty
@@ -11,10 +11,12 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+from uuid import UUID
 
 from psycopg_pool import ConnectionPool
 
 from app.ingest import SUPPORTED_TYPES, ingest
+from app.persistence.accounts.audit import record_audit
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +42,19 @@ def seed(pool: ConnectionPool, embedding_model: str, uploaded_by: str) -> int:
                 " ON CONFLICT (key) DO NOTHING",
                 (key, name),
             )
+            # the uploader must be able to read, and so delete, what it uploaded
+            conn.execute(
+                "INSERT INTO user_groups (user_id, group_key) VALUES (%s, %s)"
+                " ON CONFLICT DO NOTHING",
+                (uploaded_by, key),
+            )
+        record_audit(
+            conn,
+            action="user_groups_changed",
+            actor_id=UUID(uploaded_by),
+            target_id=UUID(uploaded_by),
+            detail={"added": sorted(manifest["groups"]), "by": "seed-demo"},
+        )
         for entry in manifest["documents"]:
             path = DEMO_DATA / entry["file"]
             content = path.read_bytes()

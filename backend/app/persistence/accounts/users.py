@@ -68,14 +68,13 @@ def set_password_hash(conn: Any, user_id: UUID, password_hash: str) -> None:
     )
 
 
-def set_user_active(
-    pool: ConnectionPool, *, user_id: UUID, active: bool, actor_id: UUID
-) -> None:
+def activate_user(pool: ConnectionPool, *, user_id: UUID, actor_id: UUID) -> None:
+    """Reactivate an account. Deactivation goes through deactivate_user only."""
     with pool.connection() as conn, conn.transaction():
-        conn.execute("UPDATE users SET active = %s WHERE id = %s", (active, user_id))
+        conn.execute("UPDATE users SET active = true WHERE id = %s", (user_id,))
         record_audit(
             conn,
-            action="user_activated" if active else "user_deactivated",
+            action="user_activated",
             actor_id=actor_id,
             target_id=user_id,
         )
