@@ -2,14 +2,24 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from psycopg_pool import ConnectionPool
 
 from app.config import Settings
-from app.identity import DemoUser, current_user
+from app.identity import User, current_user
 from app.persistence.index import index_matches
 
-CurrentUser = Annotated[DemoUser, Depends(current_user)]
+CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def require_director(user: CurrentUser) -> User:
+    """Admin routes need a signed-in director."""
+    if user.role != "director":
+        raise HTTPException(403, "Director role required.")
+    return user
+
+
+DirectorUser = Annotated[User, Depends(require_director)]
 
 
 def pool_of(request: Request) -> ConnectionPool:

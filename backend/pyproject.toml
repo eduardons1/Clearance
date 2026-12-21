@@ -5,6 +5,7 @@ description = "Permission-aware RAG API: answers only from documents the user's 
 requires-python = ">=3.12"
 dependencies = [
     "anthropic",
+    "argon2-cffi",
     "docling",
     "fastapi",
     "openai",

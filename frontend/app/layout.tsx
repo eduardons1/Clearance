@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
-import Sidebar from "@/components/layout/Sidebar";
+import AppShell from "@/components/layout/AppShell";
 import "./globals.css";
 
 const geist = Geist({
@@ -22,8 +22,7 @@ export default function RootLayout({
     <html lang="en" className={geist.variable}>
       <body>
         <div className="shell">
-          <Sidebar />
-          <div className="main">{children}</div>
+          <AppShell>{children}</AppShell>
         </div>
       </body>
     </html>

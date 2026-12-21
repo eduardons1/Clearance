@@ -4,9 +4,12 @@ import type { components } from "./api-types";
 
 type Schemas = components["schemas"];
 export type Document = Schemas["Document"];
-export type DemoUser = Schemas["DemoUser"];
+export type User = Schemas["User"];
 export type Passage = Schemas["PassageDetail"];
 export type Citation = Schemas["Citation"];
+export type AdminUser = Schemas["AdminUser"];
+export type AdminGroup = Schemas["AdminGroup"];
+export type InviteCreated = Schemas["InviteCreated"];
 
 // The chat stream is SSE, which OpenAPI does not describe (contracts/api.md)
 type ChatEvent =
@@ -15,12 +18,7 @@ type ChatEvent =
   | { event: "done"; data: { content: string; citations: Citation[]; not_found: boolean } }
   | { event: "error"; data: { message: string } };
 
-// shortcut(M2): the demo identity is picked in the browser and sent as a header
-export const DEMO_USER_KEY = "clearance.demoUser";
-
-export function demoUser(): string {
-  return localStorage.getItem(DEMO_USER_KEY) ?? "analyst";
-}
+const PUBLIC_PATHS = new Set(["/login", "/activate"]);
 
 class ApiError extends Error {
   constructor(
@@ -31,11 +29,17 @@ class ApiError extends Error {
   }
 }
 
+function redirectIfSignedOut(path: string, status: number) {
+  if (status !== 401 || typeof window === "undefined") return;
+  if (PUBLIC_PATHS.has(window.location.pathname)) return;
+  if (path === "/api/login" || path.startsWith("/api/activate")) return;
+  window.location.assign("/login");
+}
+
 async function request(path: string, init: RequestInit = {}): Promise<Response> {
-  const headers = new Headers(init.headers);
-  headers.set("X-Demo-User", demoUser());
-  const response = await fetch(path, { ...init, headers });
+  const response = await fetch(path, { ...init, credentials: "same-origin" });
   if (!response.ok) {
+    redirectIfSignedOut(path, response.status);
     const body = await response.json().catch(() => null);
     // validation errors (422) carry a list, not a message
     const detail = typeof body?.detail === "string" ? body.detail : response.statusText;
@@ -48,9 +52,25 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
   return (await request(path, init)).json();
 }
 
+function post<T>(path: string, body: unknown): Promise<T> {
+  return json<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export const api = {
-  demoUsers: () => json<DemoUser[]>("/api/demo-users"),
-  me: () => json<DemoUser>("/api/me"),
+  me: () => json<User>("/api/me"),
+  login: (username: string, password: string) =>
+    post<Schemas["ActivatedUser"]>("/api/login", { username, password }),
+  logout: async () => {
+    await request("/api/logout", { method: "POST" });
+  },
+  activateSetup: (code: string, username: string, password: string) =>
+    post<Schemas["ActivatedUser"]>("/api/activate/setup", { code, username, password }),
+  activateInvite: (username: string, key: string, password: string) =>
+    post<Schemas["ActivatedUser"]>("/api/activate/invite", { username, key, password }),
   documents: () => json<Document[]>("/api/documents"),
   upload: (file: File, groups: string[]) => {
     const form = new FormData();
@@ -62,6 +82,31 @@ export const api = {
     await request(`/api/documents/${id}`, { method: "DELETE" });
   },
   passage: (id: string) => json<Passage>(`/api/passages/${id}`),
+  adminUsers: () => json<AdminUser[]>("/api/admin/users"),
+  adminGroups: () => json<AdminGroup[]>("/api/admin/groups"),
+  invite: (body: {
+    username: string;
+    role: string;
+    may_upload: boolean;
+    groups: string[];
+  }) => post<InviteCreated>("/api/admin/users", body),
+  createGroup: (key: string, name: string) =>
+    post<AdminGroup>("/api/admin/groups", { key, name }),
+  resetKey: (userId: string) =>
+    post<Schemas["ResetKeyResponse"]>(`/api/admin/users/${userId}/reset-key`, {}),
+  cancelInvite: async (userId: string) => {
+    await request(`/api/admin/users/${userId}/invite`, { method: "DELETE" });
+  },
+  setGroups: (userId: string, groups: string[]) =>
+    json<AdminUser>(`/api/admin/users/${userId}/groups`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ groups }),
+    }),
+  deactivate: (userId: string) =>
+    post<AdminUser>(`/api/admin/users/${userId}/deactivate`, {}),
+  activateUser: (userId: string) =>
+    post<AdminUser>(`/api/admin/users/${userId}/activate`, {}),
 };
 
 // EventSource cannot POST, so the stream is read from fetch and parsed here (R13)

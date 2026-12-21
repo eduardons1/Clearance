@@ -1,0 +1,85 @@
+.page {
+  height: 100%;
+  overflow: auto;
+  padding: 1.5rem;
+}
+
+.inner {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.section {
+  margin-top: 1.75rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 420px;
+}
+
+.form label,
+.groups label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--text-sm);
+}
+
+.form input,
+.form select {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+
+.check {
+  display: flex !important;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.groups {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.7rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.55rem 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rowActions button,
+.form button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  padding: 0.3rem 0.55rem;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.secret {
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background: #1b2a1b;
+  color: #bbf7d0;
+}

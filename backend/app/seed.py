@@ -1,4 +1,4 @@
-"""Loads demo-data/ on first start, when SEED_DEMO_DATA=true and no documents exist.
+"""Loads demo-data/ for tests. Startup no longer seeds documents.
 
 Each manifest entry becomes a document uploaded by the Director, with the manifest's groups.
 An entry with no groups is stored with an empty allowed_principals, so nobody can read it:
