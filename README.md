@@ -77,7 +77,13 @@ The last line it prints is the setup code. Open <https://localhost/activate>, ke
   docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
   ```
 
-  Then install `root.crt` as a trusted root on this machine. To let other PCs in, see
+  Then trust it for your Windows user, and restart the browser:
+
+  ```powershell
+  certutil -user -addstore Root root.crt
+  ```
+
+  To let other PCs in, see
   [Use it from other PCs](#use-it-from-other-pcs).
 
 ## Accounts and groups
@@ -90,6 +96,10 @@ Accounts are local. Only a director can open `/admin`.
    documents. `/admin` then shows an invite key.
 3. **Hand over the key.** The person opens `/activate`, selects **Invited account**, and enters the
    username, the key, and a new password.
+
+To change what someone can read, or whether they may upload, select **Edit** next to the person in
+`/admin`. It applies from their next request, so a person who leaves a group loses its documents at
+once.
 
 - Setup codes and invite keys are shown once, work once, and expire after 48 hours. Type them with
   the hyphens.
@@ -208,7 +218,7 @@ docker volume rm clearance_pgdata
 
 - Scanned PDFs are not read, because OCR is not enabled.
 - A document's groups cannot be changed after upload. Delete it and upload it again.
-- `/admin` cannot change a person's groups or upload permission after the invite.
+- A person's role cannot be changed after the invite.
 - Account changes and sign-ins are recorded in the database. Questions and document access are not.
 - Documents are not encrypted by Clearance: whoever administers the server can read them.
 
@@ -239,18 +249,22 @@ docker volume rm clearance_pgdata
 ## Screenshots
 
 <div align="center">
-<img src="assets/demo.gif" alt="The HR Manager gets a cited answer about salary bands; the Analyst asks the same question and gets not found" width="800">
+<img src="assets/demo.gif" alt="The hr user gets a cited answer about salary bands; the analyst user asks the same question and gets not found" width="800">
 
-<em>Same question, two users: the HR Manager gets a cited answer, the Analyst gets "not found".</em>
+<em>Same question, two users: <code>hr</code> gets a cited answer, <code>analyst</code> gets "not found".</em>
 </div>
 
 | Cited answer and sources panel | Same question, another user |
 | :---: | :---: |
-| ![Cited answer with the source passage highlighted](assets/screenshots/cited-answer.png) | ![The Analyst gets not found](assets/screenshots/same-question-other-user.png) |
+| ![Cited answer with the source passage highlighted](assets/screenshots/cited-answer.png) | ![The analyst user gets not found](assets/screenshots/same-question-other-user.png) |
 
 | Follow-up question | Documents with access groups |
 | :---: | :---: |
 | ![A follow-up answered in context](assets/screenshots/follow-up.png) | ![Document list with groups and status](assets/screenshots/documents.png) |
+
+| Changing what a person can read | Dark mode, as `hr` |
+| :---: | :---: |
+| ![The Admin page with the access form open](assets/screenshots/edit-access.png) | ![The documents hr can read, in dark mode](assets/screenshots/dark-mode.png) |
 
 ---
 
@@ -387,8 +401,3 @@ Clearance is licensed under the [Apache License 2.0](LICENSE): you may use, modi
 distribute it, including in commercial and closed products, as long as you keep the license and
 copyright notices. The license also grants the contributors' patent rights for their
 contributions.
-
-Two visual components in `frontend/components/vendor/` come from
-[React Bits](https://reactbits.dev) and are not covered by Apache-2.0. They keep their own license,
-[MIT with the Commons Clause](https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md), which
-does not allow selling or redistributing the components themselves.
