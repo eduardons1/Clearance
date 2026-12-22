@@ -43,8 +43,10 @@ def test_employee_gets_403_on_admin_routes(app: TestClient):
     assert employee.post("/api/admin/groups", json={}).status_code == 403
     assert employee.post(f"/api/admin/users/{user_id}/reset-key").status_code == 403
     assert employee.delete(f"/api/admin/users/{user_id}/invite").status_code == 403
-    groups = employee.put(f"/api/admin/users/{user_id}/groups", json={"groups": []})
-    assert groups.status_code == 403
+    access = employee.put(
+        f"/api/admin/users/{user_id}/access", json={"groups": [], "may_upload": True}
+    )
+    assert access.status_code == 403
     assert employee.post(f"/api/admin/users/{user_id}/deactivate").status_code == 403
     assert employee.post(f"/api/admin/users/{user_id}/activate").status_code == 403
 
@@ -116,6 +118,27 @@ def test_employee_without_may_upload_cannot_upload(app: TestClient):
     )
     assert unsupported.status_code == 403
     assert employee.get("/api/documents").json() == []
+
+
+def test_director_changes_groups_and_upload_permission(app: TestClient):
+    activate_director(app)
+    app.post("/api/admin/groups", json={"key": "hr", "name": "HR"})
+    invited = invite_employee(app)
+    employee = employee_client(app, "alex", invited["key"])
+    url = f"/api/admin/users/{invited['id']}/access"
+
+    changed = app.put(url, json={"groups": ["hr"], "may_upload": True})
+    assert changed.status_code == 200
+    me = employee.get("/api/me").json()
+    assert (me["groups"], me["may_upload"]) == (["all-employees", "hr"], True)
+
+    # an unknown group changes nothing, not even the upload permission
+    assert app.put(url, json={"groups": ["nope"], "may_upload": False}).status_code == 400
+    assert employee.get("/api/me").json() == me
+
+    assert app.put(url, json={"groups": [], "may_upload": False}).status_code == 200
+    me = employee.get("/api/me").json()
+    assert (me["groups"], me["may_upload"]) == (["all-employees"], False)
 
 
 def test_reset_key_invalidates_the_old_password(app: TestClient):

@@ -27,36 +27,43 @@ export default function LoginPage() {
 
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
-        <h1>Sign in</h1>
-        <p className={styles.lead}>Use the username and password for this Clearance server.</p>
-        <form className={styles.form} onSubmit={submit}>
-          <label>
-            Username
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          {error && <p className={styles.error}>{error}</p>}
-          <div className={styles.actions}>
-            <button type="submit" className={styles.primary} disabled={busy}>
+      <div className={styles.box}>
+        <p className={styles.wordmark}>Clearance</p>
+        <div className={styles.card}>
+          <h1>Sign in</h1>
+          <p className={styles.lead}>Use the username and password for this Clearance server.</p>
+          <form className={styles.form} onSubmit={submit}>
+            <label className="field">
+              Username
+              <input
+                className="input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                required
+              />
+            </label>
+            <label className="field">
+              Password
+              <input
+                className="input"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="button primary" disabled={busy}>
               {busy ? "Signing in…" : "Sign in"}
             </button>
-          </div>
-        </form>
+          </form>
+        </div>
         <p className={styles.switch}>
           First account or invite? <a href="/activate">Activate</a>
         </p>

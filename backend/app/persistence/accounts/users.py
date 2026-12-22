@@ -6,7 +6,7 @@ from uuid import UUID
 from psycopg_pool import ConnectionPool
 
 from app.persistence.accounts.audit import record_audit
-from app.persistence.accounts.groups import add_memberships
+from app.persistence.accounts.groups import add_memberships, normalize_keys
 
 USER_COLUMNS = "id, username, password_hash, role, may_upload, active, created_at"
 
@@ -66,6 +66,30 @@ def set_password_hash(conn: Any, user_id: UUID, password_hash: str) -> None:
         "UPDATE users SET password_hash = %s WHERE id = %s",
         (password_hash, user_id),
     )
+
+
+def set_access(
+    pool: ConnectionPool,
+    *,
+    user_id: UUID,
+    group_keys: list[str],
+    may_upload: bool,
+    actor_id: UUID,
+) -> None:
+    """Replace what the account may read and whether it may upload, in one transaction."""
+    keys = normalize_keys(group_keys)
+    with pool.connection() as conn, conn.transaction():
+        # locks the row, so two saves for the same account cannot mix their groups
+        conn.execute("UPDATE users SET may_upload = %s WHERE id = %s", (may_upload, user_id))
+        conn.execute("DELETE FROM user_groups WHERE user_id = %s", (user_id,))
+        add_memberships(conn, user_id, keys)
+        record_audit(
+            conn,
+            action="user_access_changed",
+            actor_id=actor_id,
+            target_id=user_id,
+            detail={"groups": keys, "may_upload": may_upload},
+        )
 
 
 def activate_user(pool: ConnectionPool, *, user_id: UUID, actor_id: UUID) -> None:

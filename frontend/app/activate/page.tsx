@@ -31,59 +31,77 @@ export default function ActivatePage() {
 
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
-        <h1>Activate account</h1>
-        <p className={styles.lead}>
-          The first director uses the setup code. Everyone else uses the invite key.
-        </p>
-        <form className={styles.form} onSubmit={submit}>
-          <label>
-            Account type
-            <select
-              value={mode}
-              onChange={(event) => setMode(event.target.value as "setup" | "invite")}
-            >
-              <option value="setup">First director</option>
-              <option value="invite">Invited account</option>
-            </select>
-          </label>
-          {mode === "setup" ? (
-            <label>
-              Setup code
-              <input value={code} onChange={(event) => setCode(event.target.value)} required />
+      <div className={styles.box}>
+        <p className={styles.wordmark}>Clearance</p>
+        <div className={styles.card}>
+          <h1>Activate account</h1>
+          <p className={styles.lead}>
+            The first director uses the setup code. Everyone else uses the invite key.
+          </p>
+          <form className={styles.form} onSubmit={submit}>
+            <label className="field">
+              Account type
+              <select
+                className="input"
+                value={mode}
+                onChange={(event) => setMode(event.target.value as "setup" | "invite")}
+              >
+                <option value="setup">First director</option>
+                <option value="invite">Invited account</option>
+              </select>
             </label>
-          ) : (
-            <label>
-              Invite key
-              <input value={key} onChange={(event) => setKey(event.target.value)} required />
+            {mode === "setup" ? (
+              <label className="field">
+                Setup code
+                <input
+                  className="input"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  required
+                />
+              </label>
+            ) : (
+              <label className="field">
+                Invite key
+                <input
+                  className="input"
+                  value={key}
+                  onChange={(event) => setKey(event.target.value)}
+                  required
+                />
+              </label>
+            )}
+            <label className="field">
+              Username
+              <input
+                className="input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                required
+              />
             </label>
-          )}
-          <label>
-            Username
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete="new-password"
-              required
-            />
-          </label>
-          {error && <p className={styles.error}>{error}</p>}
-          <div className={styles.actions}>
-            <button type="submit" className={styles.primary} disabled={busy}>
+            <label className="field">
+              Password
+              <input
+                className="input"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="new-password"
+                required
+              />
+            </label>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            <button type="submit" className="button primary" disabled={busy}>
               {busy ? "Activating…" : "Activate"}
             </button>
-          </div>
-        </form>
+          </form>
+        </div>
         <p className={styles.switch}>
           Already have an account? <a href="/login">Sign in</a>
         </p>

@@ -293,7 +293,7 @@ def test_reopened_answer_is_hidden_once_its_source_is_no_longer_readable(
     fake_llm.answer = f"Senior engineers earn 120000 to 150000 EUR, see {SALARY_SECRET} [1]."
     hr = client_for("hr")
     conversation_id = events(ask(hr, SALARY_QUESTION))["meta"]["conversation_id"]
-    # access is revoked outside the app (no API changes groups in M0)
+    # access is revoked outside the app (no API changes a document's groups)
     with psycopg.connect(settings.database_url) as conn:
         for table, key in (("documents", "id"), ("chunks", "document_id")):
             conn.execute(
@@ -309,3 +309,29 @@ def test_reopened_answer_is_hidden_once_its_source_is_no_longer_readable(
     assert question["content"] == SALARY_QUESTION
     assert answer["content"] == "This answer cited a source you can no longer access."
     assert [c["state"] for c in answer["citations"]] == ["access_removed"]
+
+
+# (12)
+def test_leaving_a_group_ends_access_on_the_next_question(
+    client_for: ClientFor, fake_llm: FakeLLM
+):
+    upload_salary_bands(client_for)
+    fake_llm.answer = f"Senior engineers earn 120000 to 150000 EUR, see {SALARY_SECRET} [1]."
+    hr = client_for("hr")
+    first = events(ask(hr, SALARY_QUESTION))
+    assert first["done"]["citations"], "setup: hr must read the document before leaving"
+    calls_before = len(fake_llm.prompts)
+
+    changed = client_for("director").put(
+        f"/api/admin/users/{hr.get('/api/me').json()['id']}/access",
+        json={"groups": [], "may_upload": True},
+    )
+
+    assert changed.status_code == 200
+    again = ask(hr, SALARY_QUESTION)
+    assert events(again)["done"]["not_found"] is True
+    assert SALARY_SECRET not in again.text
+    assert len(fake_llm.prompts) == calls_before  # the model was never called
+    assert hr.get("/api/documents").json() == []
+    reopened = hr.get(f"/api/conversations/{first['meta']['conversation_id']}")
+    assert SALARY_SECRET not in reopened.text

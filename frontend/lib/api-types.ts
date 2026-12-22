@@ -158,7 +158,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/users/{user_id}/groups": {
+    "/api/admin/users/{user_id}/access": {
         parameters: {
             query?: never;
             header?: never;
@@ -166,8 +166,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set Groups */
-        put: operations["set_groups_api_admin_users__user_id__groups_put"];
+        /** Set Access */
+        put: operations["set_access_api_admin_users__user_id__access_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -317,6 +317,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccessRequest */
+        AccessRequest: {
+            /** Groups */
+            groups: string[];
+            /** May Upload */
+            may_upload: boolean;
+        };
         /** ActivateInviteRequest */
         ActivateInviteRequest: {
             /** Username */
@@ -451,11 +458,6 @@ export interface components {
             key: string;
             /** Name */
             name: string;
-        };
-        /** GroupsRequest */
-        GroupsRequest: {
-            /** Groups */
-            groups: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -865,7 +867,7 @@ export interface operations {
             };
         };
     };
-    set_groups_api_admin_users__user_id__groups_put: {
+    set_access_api_admin_users__user_id__access_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -876,7 +878,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GroupsRequest"];
+                "application/json": components["schemas"]["AccessRequest"];
             };
         };
         responses: {
