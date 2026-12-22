@@ -97,11 +97,11 @@ export const api = {
   cancelInvite: async (userId: string) => {
     await request(`/api/admin/users/${userId}/invite`, { method: "DELETE" });
   },
-  setGroups: (userId: string, groups: string[]) =>
-    json<AdminUser>(`/api/admin/users/${userId}/groups`, {
+  setAccess: (userId: string, groups: string[], mayUpload: boolean) =>
+    json<AdminUser>(`/api/admin/users/${userId}/access`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ groups }),
+      body: JSON.stringify({ groups, may_upload: mayUpload }),
     }),
   deactivate: (userId: string) =>
     post<AdminUser>(`/api/admin/users/${userId}/deactivate`, {}),

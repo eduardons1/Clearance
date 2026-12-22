@@ -51,19 +51,3 @@ def create_group(pool: ConnectionPool, *, key: str, name: str, actor_id: UUID) -
             actor_id=actor_id,
             detail={"key": key, "name": name},
         )
-
-
-def set_user_groups(
-    pool: ConnectionPool, *, user_id: UUID, group_keys: list[str], actor_id: UUID
-) -> None:
-    keys = normalize_keys(group_keys)
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("DELETE FROM user_groups WHERE user_id = %s", (user_id,))
-        add_memberships(conn, user_id, keys)
-        record_audit(
-            conn,
-            action="user_groups_changed",
-            actor_id=actor_id,
-            target_id=user_id,
-            detail={"groups": keys},
-        )

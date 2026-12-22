@@ -161,8 +161,8 @@ def _sign_in_company(app: TestClient) -> dict[str, TestClient]:
     for username, person in COMPANY_PEOPLE.items():
         if username == "director":
             updated = director.put(
-                f"/api/admin/users/{director.get('/api/me').json()['id']}/groups",
-                json={"groups": person["groups"]},
+                f"/api/admin/users/{director.get('/api/me').json()['id']}/access",
+                json={"groups": person["groups"], "may_upload": person["may_upload"]},
             )
             assert updated.status_code == 200
             continue

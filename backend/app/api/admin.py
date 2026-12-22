@@ -31,8 +31,9 @@ class ResetKeyResponse(BaseModel):
     key: str
 
 
-class GroupsRequest(BaseModel):
+class AccessRequest(BaseModel):
     groups: list[str]
+    may_upload: bool
 
 
 class GroupCreateRequest(BaseModel):
@@ -126,15 +127,19 @@ def cancel_user_invite(request: Request, user: DirectorUser, user_id: UUID) -> N
         raise HTTPException(status, str(error)) from error
 
 
-@router.put("/api/admin/users/{user_id}/groups")
-def set_groups(
-    request: Request, user: DirectorUser, user_id: UUID, body: GroupsRequest
+@router.put("/api/admin/users/{user_id}/access")
+def set_access(
+    request: Request, user: DirectorUser, user_id: UUID, body: AccessRequest
 ) -> AdminUser:
     pool = pool_of(request)
     _user_or_404(pool, user_id)
     try:
-        group_store.set_user_groups(
-            pool, user_id=user_id, group_keys=body.groups, actor_id=_actor(user)
+        user_store.set_access(
+            pool,
+            user_id=user_id,
+            group_keys=body.groups,
+            may_upload=body.may_upload,
+            actor_id=_actor(user),
         )
     except ForeignKeyViolation as error:
         raise HTTPException(400, "Unknown group.") from error
