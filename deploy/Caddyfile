@@ -1,0 +1,4 @@
+{$CLEARANCE_HOST:localhost} {
+	tls internal
+	reverse_proxy web:3000
+}

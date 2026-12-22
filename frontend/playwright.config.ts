@@ -8,7 +8,9 @@ export default defineConfig({
   timeout: 5 * 60 * 1000,
   reporter: "list",
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    baseURL: process.env.E2E_BASE_URL ?? "https://localhost",
+    // Caddy's internal CA is not installed in the test browser by default.
+    ignoreHTTPSErrors: true,
     // the installed Chrome, so no browser download is needed
     channel: "chrome",
     trace: "retain-on-failure",
