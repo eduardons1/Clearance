@@ -26,8 +26,6 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://clearance:${POSTGRES_PASSWORD}@postgres:5432/clearance
-    ports:
-      - "8000:8000"
     volumes:
       - ../demo-data:/demo-data:ro
     depends_on:
@@ -41,10 +39,23 @@ services:
   web:
     build: ../frontend
     restart: unless-stopped
-    ports:
-      - "3000:3000"
     depends_on:
       - api
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CLEARANCE_HOST: ${CLEARANCE_HOST:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
 
   ollama:
     image: ollama/ollama
@@ -79,3 +90,5 @@ services:
 volumes:
   pgdata:
   ollama:
+  caddy_data:
+  caddy_config:

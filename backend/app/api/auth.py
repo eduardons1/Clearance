@@ -43,8 +43,8 @@ def _activated(user_id: UUID, username: str) -> ActivatedUser:
     return ActivatedUser(id=user_id, username=username.strip())
 
 
-# shortcut(M1): without HTTPS the cookie is refused beyond localhost; M1 serves HTTPS in compose
 def _cookie_secure(request: Request) -> bool:
+    # Tests and `pnpm dev` still use HTTP on localhost. Compose serves HTTPS through Caddy.
     host = (request.url.hostname or "").lower()
     return host not in LOCAL_HOSTS
 

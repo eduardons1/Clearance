@@ -58,12 +58,18 @@ first director:
 docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
 ```
 
-Open <http://localhost:3000/activate>, enter the one-time code, and choose a username and
+Open <https://localhost/activate>, enter the one-time code, and choose a username and
 password. After that, sign in at `/login`. The director invites other people from `/admin`.
 
 - On a CPU, an answer takes about a minute.
-- Until HTTPS is in place (next on the roadmap), sign-in works only at `localhost`: the session
-  cookie is HTTPS-only for any other address.
+- Caddy serves HTTPS with its own certificate authority. Until that CA is trusted, the
+  browser warns about the certificate. Copy the root certificate with:
+
+  ```powershell
+  docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+  ```
+
+  Then install `root.crt` as a trusted root on this machine.
 
 ## Reproduce the demo
 
@@ -114,13 +120,14 @@ password. After that, sign in at `/login`. The director invites other people fro
 | `backend/` | Python 3.12, FastAPI, psycopg, Docling | API, ingestion, retrieval, answers, reindex command |
 | `frontend/` | Next.js 16, React 19, TypeScript | Chat, sources panel, documents, login, admin |
 | Postgres | PostgreSQL 17 + pgvector | The only stateful service: documents, passages, vectors, conversations |
+| Caddy | `caddy:2` | HTTPS on ports 80 and 443, with an internal CA |
 | Ollama | `local` compose profile | Qwen3 8B answers and `bge-m3` embeddings |
 
 ### Architecture
 
-The browser talks to Next.js, which forwards requests to FastAPI. Postgres holds the documents,
-passages, vectors and conversations. Ollama holds no application state: it only embeds text with
-`bge-m3` and writes answers with Qwen3 8B.
+The browser talks to Caddy, which forwards requests to Next.js. Next.js forwards `/api/*` to
+FastAPI. Postgres holds the documents, passages, vectors and conversations. Ollama holds no
+application state: it only embeds text with `bge-m3` and writes answers with Qwen3 8B.
 
 ### Permission model
 
@@ -175,6 +182,7 @@ OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` a
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
 | `POSTGRES_PASSWORD` | | Database password used by compose |
+| `CLEARANCE_HOST` | `localhost` | Name Caddy puts on the HTTPS certificate |
 
 - **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
   that returns another size fails the document with a clear reason.
@@ -200,7 +208,7 @@ OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` a
 ```powershell
 cd backend; uv sync; uv run pytest            # real Postgres via testcontainers; models are faked
 cd frontend; pnpm install; pnpm dev           # web app on :3000, API expected on :8000
-cd frontend; pnpm exec playwright test        # end to end against a running stack and a real model
+cd frontend; pnpm exec playwright test        # against compose at https://localhost; for pnpm dev set E2E_BASE_URL=http://localhost:3000
 ```
 
 CI runs ruff, pyright and pytest (including the leak suite) for the backend, and tsc and the
@@ -214,8 +222,8 @@ One check remains on the local demo: unanswered questions return "not found", a 
 question over an English document gets a cited Portuguese answer, and a 50-page text document
 becomes `ready` within two minutes. After that, the product work is:
 
-1. **Company network.** HTTPS in the compose stack, so the whole office can use Clearance and
-   not only `localhost`, and a verified run with the internet unplugged.
+1. **Company network.** HTTPS is in the compose stack. What remains is using Clearance from
+   another PC on the office network, and a verified run with the internet unplugged.
 2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
    calibrated "not found" threshold. Publish the numbers.
 3. **Real sources.** More document sources, a job queue for ingestion, and OCR for scanned PDFs.
