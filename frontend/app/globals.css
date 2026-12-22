@@ -1,27 +1,27 @@
 /* Design tokens and base controls. The rules behind them are in frontend/README.md. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --bg: #faf9f5;
-  --bg-sidebar: #f5f4ed;
-  --surface: #ffffff;
-  --bg-user: #f0eee6;
-  --hover: rgb(20 20 19 / 0.05);
-  --active: rgb(20 20 19 / 0.09);
-  --border: #dedcd1;
-  --border-strong: #b8b6aa;
-  --text: #141413;
-  --text-muted: #5e5d59;
-  --text-faint: #6b6a64;
+  --bg: #262624;
+  --bg-sidebar: #1f1e1d;
+  --surface: #30302e;
+  --bg-user: #141413;
+  --hover: rgb(250 249 245 / 0.06);
+  --active: rgb(250 249 245 / 0.11);
+  --border: #42413d;
+  --border-strong: #6b6a64;
+  --text: #faf9f5;
+  --text-muted: #c2c0b6;
+  --text-faint: #a09e95;
   --accent: #2f5f9e;
   --accent-hover: #264e84;
-  --accent-text: #2b5a97;
+  --accent-text: #8fb8ea;
   --on-accent: #ffffff;
-  --success: #3f6b1f;
-  --warning: #85560a;
-  --danger: #a8322d;
-  --mark: #dbe7f6;
-  --scrim: rgb(20 20 19 / 0.45);
+  --success: #9fca78;
+  --warning: #e0b04f;
+  --danger: #f09a92;
+  --mark: #2b4565;
+  --scrim: rgb(0 0 0 / 0.6);
 
   --text-xs: 12px;
   --text-sm: 14px;
@@ -36,28 +36,6 @@
   --radius-composer: 20px;
   --sidebar-width: 260px;
   --reading-width: 720px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #262624;
-    --bg-sidebar: #1f1e1d;
-    --surface: #30302e;
-    --bg-user: #141413;
-    --hover: rgb(250 249 245 / 0.06);
-    --active: rgb(250 249 245 / 0.11);
-    --border: #42413d;
-    --border-strong: #6b6a64;
-    --text: #faf9f5;
-    --text-muted: #c2c0b6;
-    --text-faint: #a09e95;
-    --accent-text: #8fb8ea;
-    --success: #9fca78;
-    --warning: #e0b04f;
-    --danger: #f09a92;
-    --mark: #2b4565;
-    --scrim: rgb(0 0 0 / 0.6);
-  }
 }
 
 * {

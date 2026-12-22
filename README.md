@@ -123,6 +123,7 @@ Both end the account's sessions and erase the old password. The person then uses
 Clearance answers only to the names in `CLEARANCE_HOST`, not to the server's IP address. The
 steps below use Windows, `clearance.company.internal` as the name, and `192.168.0.10` as the
 server's address. Run the firewall, `hosts`, and `certutil` commands as administrator.
+[Network and HTTPS](#network-and-https) explains what each step is for.
 
 On the server:
 
@@ -262,9 +263,9 @@ docker volume rm clearance_pgdata
 | :---: | :---: |
 | ![A follow-up answered in context](assets/screenshots/follow-up.png) | ![Document list with groups and status](assets/screenshots/documents.png) |
 
-| Changing what a person can read | Dark mode, as `hr` |
+| Changing what a person can read | The documents `hr` can read |
 | :---: | :---: |
-| ![The Admin page with the access form open](assets/screenshots/edit-access.png) | ![The documents hr can read, in dark mode](assets/screenshots/dark-mode.png) |
+| ![The Admin page with the access form open](assets/screenshots/edit-access.png) | ![A shorter document list, only what hr can read](assets/screenshots/documents-hr.png) |
 
 ---
 
@@ -283,6 +284,50 @@ docker volume rm clearance_pgdata
 The browser talks to Caddy, which forwards requests to Next.js. Next.js forwards `/api/*` to
 FastAPI. Postgres holds the documents, passages, vectors and conversations. Ollama holds no
 application state: it only embeds text with `bge-m3` and writes answers with Qwen3 8B.
+
+### Network and HTTPS
+
+Caddy is the only door into Clearance. Every other service stays on Docker's private network, where
+other PCs cannot reach it.
+
+![The browser reaches Caddy over HTTPS on port 443. Inside the server, Caddy forwards to Next.js on port 3000, Next.js to FastAPI on port 8000, and FastAPI uses Postgres on port 5432 and Ollama on port 11434.](assets/network.png)
+
+**What Caddy does**
+
+- **Encrypts.** Passwords, questions, answers, and documents cross the network over HTTPS. Port 80
+  only redirects to 443. Behind Caddy, traffic stays inside the server and is not encrypted.
+- **Checks the name.** It answers only to the names in `CLEARANCE_HOST`. The IP address or any other
+  name gets no page.
+- **Issues the certificates.** Public authorities do not certify internal names, so Caddy runs its
+  own authority. It renews the site certificate by itself, every few hours, with no internet access.
+
+Caddy does not decide who can read what. Sign-in and permissions are checked by the API.
+
+**What another PC needs**
+
+| Piece | What it does | Without it |
+|-------|--------------|------------|
+| DNS record or `hosts` line | Turns the name into the server's address | The browser cannot find the server |
+| Firewall rule on the server | Lets the local network reach ports 80 and 443 | The connection times out |
+| `root.crt` | Proves the certificate came from your Caddy | The browser shows a warning |
+| Account | Decides which documents the person can read | The person cannot sign in |
+
+Other PCs never need `deploy/.env` or the database password. `root.crt` is public and safe to copy.
+The private key that signs certificates stays in the `caddy_data` volume and must not be shared. If
+that volume is deleted, Caddy creates a new authority and each PC needs the new `root.crt`.
+
+**What uses the network**
+
+| Action | Between the PC and the server |
+|--------|-------------------------------|
+| First visit | About 0.2 MB for the sign-in page; scripts and fonts are then cached |
+| Question | Text only: the question, then the answer as it is written; opening a source loads its passage |
+| Upload | The file itself, up to 50 MB |
+| Documents page | The list, repeated every 2 seconds only while a file is processing |
+
+Searching, embedding, and writing the answer happen inside the server, so a slow answer is usually
+the model, not the network. Internet access is needed only to install, to update, and to download
+models.
 
 ### Permission model
 

@@ -44,7 +44,7 @@ tests/e2e/
 
 ## Design rules
 
-Calm and paper-like: warm neutrals, one accent, one typeface. Tokens and base controls
+Calm and dark: warm neutrals, one accent, one typeface. Tokens and base controls
 live in `app/globals.css`.
 
 - **No motion.** No animations, transitions, canvas effects, or moving loaders. A state change is
@@ -52,7 +52,7 @@ live in `app/globals.css`.
 - **Color.** Use the tokens, never a literal color in a component. Blue (`--accent`) marks the
   main action of a screen and nothing else. Green, amber, and red only state a status, always next
   to a word. Text keeps a contrast of at least 4.5:1.
-- **Light and dark.** Both follow the system setting. A new color needs a value for each.
+- **Dark only.** The site is dark whatever the system setting. There is one value per token.
 - **Type.** Roboto everywhere. Six sizes: 12, 14, 16, 20, 28, 36. Weights 400 and 500. Sentence case.
 - **Icons.** Only from `components/Icon.tsx`, 20 px, to the left of a label. An icon stands alone only
   when its meaning is common (close, delete, send), and then its button has an `aria-label`.
