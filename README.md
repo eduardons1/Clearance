@@ -15,7 +15,7 @@ Runs on your machine with Ollama: Qwen3 8B for answers, local embeddings.
 ![Next.js](https://img.shields.io/badge/next.js-16-000000?logo=nextdotjs)
 ![PostgreSQL](https://img.shields.io/badge/postgres-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 
-[Getting started](#getting-started) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Getting started](#getting-started) · [Accounts](#accounts-and-groups) · [Operations](#operations) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -48,20 +48,28 @@ Ollama image and the two local models take 15 GB of it).
 git clone https://github.com/eduardons1/Clearance.git
 cd Clearance
 Copy-Item deploy/.env.example deploy/.env      # macOS/Linux: cp deploy/.env.example deploy/.env
-docker compose -f deploy/docker-compose.yml --profile local up --build
 ```
 
-The first start pulls Qwen3 8B (`qwen3:8b`, 5.2 GB) and `bge-m3` (1.2 GB). Then create the
-first director:
+Open `deploy/.env` and replace `change-me` in `POSTGRES_PASSWORD` before the first start. Use only
+letters and numbers. Postgres keeps the password it was created with, so changing this line later
+does not change the database and the API can no longer connect.
+
+```powershell
+docker compose -f deploy/docker-compose.yml --profile local up -d --build
+```
+
+The first start downloads Qwen3 8B (`qwen3:8b`, 5.2 GB) and `bge-m3` (1.2 GB), and the command
+returns when they are ready. Then create the first director:
 
 ```powershell
 docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
 ```
 
-Open <https://localhost/activate>, enter the one-time code, and choose a username and
-password. After that, sign in at `/login`. The director invites other people from `/admin`.
+The last line it prints is the setup code. Open <https://localhost/activate>, keep
+**First director** selected, enter the code, and choose a username and password.
 
-- On a CPU, an answer takes about a minute.
+- Without a GPU, expect about 20 seconds before the first word of an answer. It depends on the
+  machine.
 - Caddy serves HTTPS with its own certificate authority. Until that CA is trusted, the
   browser warns about the certificate. Copy the root certificate with:
 
@@ -71,6 +79,34 @@ password. After that, sign in at `/login`. The director invites other people fro
 
   Then install `root.crt` as a trusted root on this machine. To let other PCs in, see
   [Use it from other PCs](#use-it-from-other-pcs).
+
+## Accounts and groups
+
+Accounts are local. Only a director can open `/admin`.
+
+1. **Create the groups.** In `/admin`, a group has a key (`hr`, `sales-team`: lowercase words joined
+   by hyphens) and a display name. Everyone belongs to `all-employees`.
+2. **Invite people.** Choose the role, the groups, and **May upload** for whoever will send
+   documents. `/admin` then shows an invite key.
+3. **Hand over the key.** The person opens `/activate`, selects **Invited account**, and enters the
+   username, the key, and a new password.
+
+- Setup codes and invite keys are shown once, work once, and expire after 48 hours. Type them with
+  the hyphens.
+- Passwords need at least 12 characters, and common ones are refused.
+- After five wrong passwords, sign-in waits 1 minute, then longer after each failure, up to 15
+  minutes.
+- People can upload only to groups they belong to. Only the uploader can delete a document.
+
+**Lost password.** A director selects **New key** next to the person in `/admin`. If no director can
+sign in, run this on the server with the account's username:
+
+```powershell
+docker compose -f deploy/docker-compose.yml exec api python -m app.admin reset-key <username>
+```
+
+Both end the account's sessions and erase the old password. The person then uses the new key at
+`/activate` with **Invited account**, directors included.
 
 ## Use it from other PCs
 
@@ -116,6 +152,66 @@ On each PC:
 
 3. Open <https://clearance.company.internal/login>.
 
+## Operations
+
+Run these from the repository root.
+
+**Stop and start.** Stopping keeps all data. After editing `deploy/.env`, run the start command
+again to apply it.
+
+```powershell
+docker compose -f deploy/docker-compose.yml --profile local stop
+docker compose -f deploy/docker-compose.yml --profile local up -d
+```
+
+**Update.** Back up first. Database changes are applied when the API starts.
+
+```powershell
+git pull
+docker compose -f deploy/docker-compose.yml --profile local up -d --build
+```
+
+**Back up.** Accounts, documents, passages, and conversations are all in Postgres. This writes them
+to one file in your home folder:
+
+```powershell
+docker compose -f deploy/docker-compose.yml exec postgres pg_dump -U clearance -Fc -f /tmp/clearance.dump clearance
+docker compose -f deploy/docker-compose.yml cp postgres:/tmp/clearance.dump "$HOME/clearance.dump"
+docker compose -f deploy/docker-compose.yml exec postgres rm /tmp/clearance.dump
+```
+
+The file is not encrypted and contains every document, so store it as carefully as the originals.
+Keep a copy of `deploy/.env` too.
+
+**Restore.** This replaces everything in the current database with the backup. It also works on a new
+installation, once it has started.
+
+```powershell
+docker compose -f deploy/docker-compose.yml stop api
+docker compose -f deploy/docker-compose.yml cp "$HOME/clearance.dump" postgres:/tmp/clearance.dump
+docker compose -f deploy/docker-compose.yml exec postgres pg_restore -U clearance -d clearance --clean --if-exists --single-transaction /tmp/clearance.dump
+docker compose -f deploy/docker-compose.yml exec postgres rm /tmp/clearance.dump
+docker compose -f deploy/docker-compose.yml start api
+```
+
+A new server also gets a new certificate authority, so install its `root.crt` on each PC again.
+
+**Start over.** This permanently deletes every account, document, and conversation. The downloaded
+models are kept.
+
+```powershell
+docker compose -f deploy/docker-compose.yml --profile local down
+docker volume rm clearance_pgdata
+```
+
+### Current limits
+
+- Scanned PDFs are not read, because OCR is not enabled.
+- A document's groups cannot be changed after upload. Delete it and upload it again.
+- `/admin` cannot change a person's groups or upload permission after the invite.
+- Account changes and sign-ins are recorded in the database. Questions and document access are not.
+- Documents are not encrypted by Clearance: whoever administers the server can read them.
+
 ## Reproduce the demo
 
 1. Create the first director, as in [Getting started](#getting-started):
@@ -124,7 +220,7 @@ On each PC:
    docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
    ```
 
-   Then open `/activate` with the code.
+   Then open `/activate` with the code. The next step needs a database without documents.
 2. Load the demo documents:
 
    ```powershell
@@ -134,7 +230,7 @@ On each PC:
    This also adds the director to the demo groups, so the director can read and delete every
    demo document except the Acquisition Memo, which has no group on purpose.
 3. In `/admin`, invite `hr` with group `hr` and `analyst` with group `finance`. Activate each
-   key at `/activate` in a private window.
+   key at `/activate`, with **Invited account**, in a private window.
 4. Ask "What is the salary band for a senior engineer?" as `hr` (cited answer) and as
    `analyst` ("not found").
 
@@ -222,38 +318,62 @@ OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` a
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `LLM_MODEL` | `qwen3:8b` | Qwen3 with 8 billion parameters, pulled by the `local` compose profile |
+| `LLM_MODEL` | `qwen3:8b` | Model that writes the answers |
 | `LLM_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
+| `EMBEDDING_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
-| `POSTGRES_PASSWORD` | | Database password used by compose |
+| `POSTGRES_PASSWORD` | | Database password, set before the first start; letters and numbers only |
 | `CLEARANCE_HOST` | `localhost` | Names Caddy serves over HTTPS, separated by commas |
+
+- **Changing the answer model.** Only the two default models are downloaded for you. Download
+  another one, set `LLM_MODEL` in `deploy/.env`, and run the start command again:
+
+  ```powershell
+  docker compose -f deploy/docker-compose.yml exec ollama ollama pull <model>
+  ```
 
 - **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
   that returns another size fails the document with a clear reason.
-- **Changing the embedding model.** Questions are refused (and `/api/health` reports
+- **Changing the embedding model.** Download it the same way and set `EMBEDDING_MODEL`. Questions are refused (and `/api/health` reports
   `index_ready: false`) until the stored passages are embedded again:
 
   ```powershell
   docker compose -f deploy/docker-compose.yml exec api python -m app.reindex
   ```
 
-- **Starting over.** Remove the database volume, then start as in
-  [Getting started](#getting-started); the downloaded models are kept:
-
-  ```powershell
-  docker compose -f deploy/docker-compose.yml --profile local down
-  docker volume rm clearance_pgdata
-  ```
-
 ---
 
 ## Development
 
+Needs [uv](https://docs.astral.sh/uv/), Node.js 22, pnpm, and Docker.
+
 ```powershell
 cd backend; uv sync; uv run pytest            # real Postgres via testcontainers; models are faked
-cd frontend; pnpm install; pnpm dev           # web app on :3000, API expected on :8000
-cd frontend; pnpm exec playwright test        # against compose at https://localhost; for pnpm dev set E2E_BASE_URL=http://localhost:3000
+cd frontend; pnpm install; pnpm exec playwright test   # against the running compose stack and a real model
+```
+
+The end-to-end test signs in with `E2E_USERNAME` and `E2E_PASSWORD`, from an account that may
+upload.
+
+To work on the code with live reload, run the API and the web app outside compose. Compose does not
+publish Postgres or Ollama, so this uses a separate database and an
+[Ollama](https://ollama.com) installed on the machine, with `qwen3:8b` and `bge-m3` pulled:
+
+```powershell
+docker run -d --name clearance-dev-db -p 127.0.0.1:5432:5432 -e POSTGRES_USER=clearance -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=clearance pgvector/pgvector:pg17
+cd backend
+$env:DATABASE_URL = "postgresql://clearance:dev@localhost:5432/clearance"
+$env:LLM_BASE_URL = "http://localhost:11434/v1"
+$env:EMBEDDING_BASE_URL = "http://localhost:11434/v1"
+uv run python -m app.admin setup
+uv run uvicorn app.main:create_app --factory --reload --port 8000
+```
+
+In another terminal, start the web app and open <http://localhost:3000/activate>:
+
+```powershell
+cd frontend; pnpm install; pnpm dev
 ```
 
 CI runs ruff, pyright and pytest (including the leak suite) for the backend, and tsc and the
@@ -267,3 +387,8 @@ Clearance is licensed under the [Apache License 2.0](LICENSE): you may use, modi
 distribute it, including in commercial and closed products, as long as you keep the license and
 copyright notices. The license also grants the contributors' patent rights for their
 contributions.
+
+Two visual components in `frontend/components/vendor/` come from
+[React Bits](https://reactbits.dev) and are not covered by Apache-2.0. They keep their own license,
+[MIT with the Commons Clause](https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md), which
+does not allow selling or redistributing the components themselves.
