@@ -15,7 +15,7 @@ Runs on your machine with Ollama: Qwen3 8B for answers, local embeddings.
 ![Next.js](https://img.shields.io/badge/next.js-16-000000?logo=nextdotjs)
 ![PostgreSQL](https://img.shields.io/badge/postgres-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 
-[Getting started](#getting-started) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development) · [Roadmap](#roadmap)
+[Getting started](#getting-started) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -69,7 +69,52 @@ password. After that, sign in at `/login`. The director invites other people fro
   docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
   ```
 
-  Then install `root.crt` as a trusted root on this machine.
+  Then install `root.crt` as a trusted root on this machine. To let other PCs in, see
+  [Use it from other PCs](#use-it-from-other-pcs).
+
+## Use it from other PCs
+
+Clearance answers only to the names in `CLEARANCE_HOST`, not to the server's IP address. The
+steps below use Windows, `clearance.company.internal` as the name, and `192.168.0.10` as the
+server's address. Run the firewall, `hosts`, and `certutil` commands as administrator.
+
+On the server:
+
+1. Set both names in `deploy/.env`, so `localhost` keeps working:
+
+   ```
+   CLEARANCE_HOST=clearance.company.internal, localhost
+   ```
+
+2. Recreate Caddy, then copy its root certificate:
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml up -d caddy
+   docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+   ```
+
+3. Open ports 80 and 443 to the local network only:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Clearance HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Action Allow
+   ```
+
+On each PC:
+
+1. Point the name at the server. For a whole office, use a DNS record and a fixed server
+   address. For one PC, the `hosts` file is enough:
+
+   ```powershell
+   Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n192.168.0.10 clearance.company.internal"
+   ```
+
+2. Install `root.crt`, copied from the server:
+
+   ```powershell
+   certutil -addstore -f Root root.crt
+   ```
+
+3. Open <https://clearance.company.internal/login>.
 
 ## Reproduce the demo
 
@@ -182,7 +227,7 @@ OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` a
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
 | `POSTGRES_PASSWORD` | | Database password used by compose |
-| `CLEARANCE_HOST` | `localhost` | Name Caddy puts on the HTTPS certificate |
+| `CLEARANCE_HOST` | `localhost` | Names Caddy serves over HTTPS, separated by commas |
 
 - **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
   that returns another size fails the document with a clear reason.
@@ -213,25 +258,6 @@ cd frontend; pnpm exec playwright test        # against compose at https://local
 
 CI runs ruff, pyright and pytest (including the leak suite) for the backend, and tsc and the
 production build for the frontend. The end-to-end test runs locally until CI has model access.
-
----
-
-## Roadmap
-
-One check remains on the local demo: unanswered questions return "not found", a Portuguese
-question over an English document gets a cited Portuguese answer, and a 50-page text document
-becomes `ready` within two minutes. After that, the product work is:
-
-1. **Company network.** HTTPS is in the compose stack. What remains is using Clearance from
-   another PC on the office network, and a verified run with the internet unplugged.
-2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
-   calibrated "not found" threshold. Publish the numbers.
-3. **Real sources.** More document sources, a job queue for ingestion, and OCR for scanned PDFs.
-4. **Agents and audit.** MCP server, query log, document-access audit, and an admin view of
-   access.
-
-Models stay local and accounts stay in Clearance through every step. The permission filter in SQL
-stays the same; only the document sources change.
 
 ---
 

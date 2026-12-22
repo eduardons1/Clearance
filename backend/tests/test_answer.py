@@ -322,3 +322,11 @@ def test_embedding_provider_failure_streams_an_error_and_stores_no_answer(
     assert SECRET_KEY not in response.text
     conversation = director.get(f"/api/conversations/{received['meta']['conversation_id']}")
     assert [m["role"] for m in conversation.json()["messages"]] == ["user"]
+
+
+def test_answer_stream_asks_proxies_not_to_compress_it(client_for: Callable[[str], TestClient]):
+    # Next gzips responses without this header, and the whole answer arrives at the end
+    response = ask(client_for("director"), "How many vacation days do new employees get?")
+
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert "no-transform" in response.headers["cache-control"]

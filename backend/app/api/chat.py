@@ -96,4 +96,9 @@ def chat(request: Request, user: CurrentUser, body: ChatRequest) -> StreamingRes
             {"content": result.content, "citations": citations, "not_found": result.not_found},
         )
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    # no-transform: Next would gzip the stream and hold the text back until the answer ends
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform"},
+    )
