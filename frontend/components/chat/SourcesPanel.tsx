@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
 import { api, type Citation, type Passage } from "@/lib/api";
 import styles from "./SourcesPanel.module.css";
 
@@ -28,28 +29,25 @@ export default function SourcesPanel({
     };
   }, [citation]);
 
-  const location = [
-    citation.heading_path,
-    citation.page != null && `page ${citation.page}`,
-  ]
+  const location = [citation.heading_path, citation.page != null && `page ${citation.page}`]
     .filter(Boolean)
     .join(" · ");
 
   return (
     <aside className={styles.panel}>
       <header className={styles.panelHeader}>
-        <strong>Source [{citation.marker}]</strong>
-        <button type="button" onClick={onClose} aria-label="Close source">
-          ×
+        Source {citation.marker}
+        <button type="button" className="iconButton" onClick={onClose} aria-label="Close source">
+          <Icon name="close" />
         </button>
       </header>
       {citation.state === "document_removed" ? (
-        <p className={styles.notFound}>This document was removed.</p>
+        <p className={styles.muted}>This document was removed.</p>
       ) : citation.state === "access_removed" || unavailable ? (
-        <p className={styles.notFound}>You no longer have access to this source.</p>
+        <p className={styles.muted}>You no longer have access to this source.</p>
       ) : (
         <>
-          <h2 className={styles.panelTitle}>{citation.document_title}</h2>
+          <h2>{citation.document_title}</h2>
           {location && <p className={styles.location}>{location}</p>}
           {passage ? (
             <div className={styles.passage}>
@@ -60,7 +58,7 @@ export default function SourcesPanel({
               {passage.after && <p className={styles.context}>{passage.after}</p>}
             </div>
           ) : (
-            <p className={styles.notFound}>Loading…</p>
+            <p className={styles.muted}>Loading…</p>
           )}
         </>
       )}

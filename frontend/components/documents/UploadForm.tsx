@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Icon from "@/components/Icon";
 import styles from "./UploadForm.module.css";
 import { api } from "@/lib/api";
 import { groupLabel, sortGroups } from "@/lib/groups";
@@ -112,6 +113,7 @@ export default function UploadForm({
             className={styles.fileInput}
             onChange={(event) => take(event.target.files?.[0] ?? null)}
           />
+          <Icon name="upload" />
           <span className={styles.dropTitle}>Drag a file or choose one from your computer</span>
           <span className={styles.dropHint}>
             PDF, DOCX, PPTX, XLSX, HTML, Markdown, or TXT, up to 50 MB
@@ -126,12 +128,12 @@ export default function UploadForm({
             </span>
             <button
               type="button"
-              className={styles.removeFile}
+              className="iconButton"
               aria-label="Remove file"
               disabled={busy}
               onClick={clear}
             >
-              ×
+              <Icon name="close" />
             </button>
           </div>
         )}
@@ -142,7 +144,7 @@ export default function UploadForm({
             {ordered.map((group) => (
               <label
                 key={group}
-                className={group === "all-employees" ? styles.groupWide : undefined}
+                className={`check ${group === "all-employees" ? styles.groupWide : ""}`}
               >
                 <input
                   type="checkbox"
@@ -155,15 +157,19 @@ export default function UploadForm({
           </div>
         </fieldset>
         {chosen.length === 0 && <p className={styles.hint}>Choose at least one group.</p>}
-        {message && <p className={styles.message}>{message}</p>}
+        {message && (
+          <p className="error" role="alert">
+            {message}
+          </p>
+        )}
 
         <div className={styles.actions}>
-          <button type="button" className={styles.cancel} onClick={onClose} disabled={busy}>
+          <button type="button" className="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button
             type="submit"
-            className={styles.submit}
+            className="button primary"
             disabled={!file || chosen.length === 0 || busy}
           >
             {busy ? "Uploading…" : "Send"}

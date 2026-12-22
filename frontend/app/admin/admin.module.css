@@ -1,49 +1,46 @@
 .page {
   height: 100%;
-  overflow: auto;
-  padding: 1.5rem;
+  overflow-y: auto;
+  padding: var(--page-top, 32px) 32px 48px;
 }
 
 .inner {
-  max-width: 960px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+  max-width: 1000px;
   margin: 0 auto;
 }
 
 .section {
-  margin-top: 1.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
 
-.form {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 420px;
-}
-
-.form label,
-.groups label {
-  display: grid;
-  gap: 0.3rem;
+.muted {
+  margin: 4px 0 0;
+  color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.form input,
-.form select {
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-elevated);
+.secret {
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-sm);
 }
 
-.check {
-  display: flex !important;
-  align-items: center;
-  gap: 0.45rem;
+.secret code {
+  display: block;
+  margin: 4px 0;
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
 }
 
-.groups {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.7rem;
+.tableWrap {
+  overflow-x: auto;
 }
 
 .table {
@@ -54,32 +51,81 @@
 
 .table th,
 .table td {
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--border);
   text-align: left;
-  padding: 0.55rem 0.4rem;
-  border-bottom: 1px solid var(--border-subtle);
+}
+
+.table th {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table tr.editing td {
+  border-bottom: 0;
 }
 
 .rowActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.rowActions button,
-.form button {
+.form {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-elevated);
-  padding: 0.3rem 0.55rem;
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
-.error {
-  color: var(--danger);
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
 }
 
-.secret {
-  padding: 0.7rem 0.85rem;
-  border-radius: 10px;
-  background: #1b2a1b;
-  color: #bbf7d0;
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.groups legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* the edit form stays in view while its table scrolls sideways on a small screen */
+.table .form {
+  position: sticky;
+  left: 0;
+  width: min(560px, calc(100vw - 32px));
+}
+
+.formActions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 800px) {
+  .page {
+    padding-inline: 16px;
+  }
+
+  .pair {
+    grid-template-columns: 1fr;
+  }
 }

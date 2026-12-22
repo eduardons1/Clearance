@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Icon from "@/components/Icon";
 import styles from "./Composer.module.css";
 
 export default function Composer({
@@ -41,6 +42,7 @@ export default function Composer({
         maxLength={2000}
         rows={1}
         placeholder="Ask Clearance"
+        aria-label="Question"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey) {
@@ -51,25 +53,22 @@ export default function Composer({
       />
       <div className={styles.actions}>
         {busy ? (
-          <button type="button" className={styles.send} onClick={onStop} aria-label="Stop">
-            <span className={styles.pauseMark} />
+          <button
+            type="button"
+            className={`button ${styles.send}`}
+            onClick={onStop}
+            aria-label="Stop"
+          >
+            <Icon name="stop" />
           </button>
         ) : (
           <button
             type="submit"
-            className={styles.send}
+            className={`button primary ${styles.send}`}
             disabled={!value.trim()}
             aria-label="Send"
           >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d="M12 19V5M12 5l-6 6M12 5l6 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <Icon name="send" />
           </button>
         )}
       </div>

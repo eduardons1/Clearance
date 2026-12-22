@@ -3,35 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
 import SessionFooter from "@/components/layout/SessionFooter";
 import { api } from "@/lib/api";
 import styles from "./Sidebar.module.css";
 
-function ChatIcon() {
-  return (
-    <svg className={styles.icon} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7A2.5 2.5 0 0 1 16.5 16H10l-4 3.5V16H7.5A2.5 2.5 0 0 1 5 13.5v-7Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function DocsIcon() {
-  return (
-    <svg className={styles.icon} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M7 4.75h7.5L19 9.25V19.25A1.75 1.75 0 0 1 17.25 21H7A1.75 1.75 0 0 1 5.25 19.25V6.5A1.75 1.75 0 0 1 7 4.75Z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path d="M14.5 4.75V9.25H19" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
+const LINKS = [
+  { href: "/", label: "Chat", icon: "chat", directorOnly: false },
+  { href: "/documents", label: "Documents", icon: "document", directorOnly: false },
+  { href: "/admin", label: "Admin", icon: "people", directorOnly: true },
+] as const;
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -49,13 +30,12 @@ export default function Sidebar() {
     <>
       <button
         type="button"
-        className={styles.menuButton}
+        className={`iconButton ${styles.menuButton}`}
         aria-label={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" strokeWidth="1.8" />
-        </svg>
+        <Icon name={open ? "close" : "menu"} />
       </button>
       {open && (
         <button
@@ -66,37 +46,22 @@ export default function Sidebar() {
         />
       )}
       <aside className={`${styles.sidebar} ${open ? styles.open : ""}`}>
-        <div className={styles.brand}>
-          <Link href="/" className={styles.wordmark} onClick={() => setOpen(false)}>
-            Clearance
-          </Link>
-        </div>
+        <Link href="/" className={styles.wordmark} onClick={() => setOpen(false)}>
+          Clearance
+        </Link>
         <nav className={styles.nav}>
-          <Link
-            href="/"
-            className={`${styles.link} ${pathname === "/" ? styles.active : ""}`}
-            onClick={() => setOpen(false)}
-          >
-            <ChatIcon />
-            Chat
-          </Link>
-          <Link
-            href="/documents"
-            className={`${styles.link} ${pathname.startsWith("/documents") ? styles.active : ""}`}
-            onClick={() => setOpen(false)}
-          >
-            <DocsIcon />
-            Documents
-          </Link>
-          {director && (
+          {LINKS.filter((link) => director || !link.directorOnly).map(({ href, label, icon }) => (
             <Link
-              href="/admin"
-              className={`${styles.link} ${pathname.startsWith("/admin") ? styles.active : ""}`}
+              key={href}
+              href={href}
+              className={`${styles.link} ${pathname === href ? styles.active : ""}`}
+              aria-current={pathname === href ? "page" : undefined}
               onClick={() => setOpen(false)}
             >
-              Admin
+              <Icon name={icon} />
+              {label}
             </Link>
-          )}
+          ))}
         </nav>
         <div className={styles.footer}>
           <SessionFooter />

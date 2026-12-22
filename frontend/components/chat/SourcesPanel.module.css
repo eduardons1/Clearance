@@ -1,47 +1,31 @@
 .panel {
   width: 380px;
+  flex-shrink: 0;
   overflow-y: auto;
-  padding: 1rem 1.25rem;
-  border-left: 1px solid var(--border-subtle);
-  background: #111;
+  padding: 16px 20px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-sidebar);
 }
 
 .panelHeader {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-
-.panelHeader button {
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: 8px;
-  background: none;
+  justify-content: space-between;
+  margin-bottom: 16px;
   color: var(--text-muted);
-  font-size: 1.25rem;
-  cursor: pointer;
-}
-
-.panelHeader button:hover {
-  background: #1c1c1c;
-  color: var(--text);
-}
-
-.panelTitle {
-  font-size: 1.1rem;
-  margin: 0.75rem 0 0.25rem;
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .location {
+  margin: 4px 0 16px;
   color: var(--text-muted);
-  font-size: 0.85rem;
-  margin: 0 0 1rem;
+  font-size: var(--text-sm);
 }
 
 .passage {
   white-space: pre-wrap;
-  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .passage mark {
@@ -49,19 +33,20 @@
   color: var(--text);
 }
 
-.context {
-  color: var(--text-faint);
-}
-
-.notFound {
+.context,
+.muted {
   color: var(--text-muted);
 }
 
-@media (max-width: 800px) {
+.muted {
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1000px) {
   .panel {
-    position: absolute;
+    position: fixed;
     inset: 0 0 0 auto;
-    z-index: 10;
+    z-index: 35;
     width: min(380px, 100%);
   }
 }

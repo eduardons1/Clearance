@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Icon from "@/components/Icon";
 import { api, type User } from "@/lib/api";
 import { initials } from "@/lib/roles";
 import styles from "./SessionFooter.module.css";
@@ -28,8 +29,14 @@ export default function SessionFooter() {
         <span className={styles.name}>{me.name}</span>
         <span className={styles.caption}>{me.role === "director" ? "Director" : "Signed in"}</span>
       </span>
-      <button type="button" className={styles.signOut} onClick={signOut}>
-        Sign out
+      <button
+        type="button"
+        className="iconButton"
+        aria-label="Sign out"
+        title="Sign out"
+        onClick={signOut}
+      >
+        <Icon name="signOut" />
       </button>
     </div>
   );
