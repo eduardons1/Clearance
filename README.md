@@ -69,7 +69,52 @@ password. After that, sign in at `/login`. The director invites other people fro
   docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
   ```
 
-  Then install `root.crt` as a trusted root on this machine.
+  Then install `root.crt` as a trusted root on this machine. To let other PCs in, see
+  [Use it from other PCs](#use-it-from-other-pcs).
+
+## Use it from other PCs
+
+Clearance answers only to the names in `CLEARANCE_HOST`, not to the server's IP address. The
+steps below use Windows, `clearance.company.internal` as the name, and `192.168.0.10` as the
+server's address. Run the firewall, `hosts`, and `certutil` commands as administrator.
+
+On the server:
+
+1. Set both names in `deploy/.env`, so `localhost` keeps working:
+
+   ```
+   CLEARANCE_HOST=clearance.company.internal, localhost
+   ```
+
+2. Recreate Caddy, then copy its root certificate:
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml up -d caddy
+   docker compose -f deploy/docker-compose.yml cp caddy:/data/caddy/pki/authorities/local/root.crt .
+   ```
+
+3. Open ports 80 and 443 to the local network only:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Clearance HTTPS" -Direction Inbound -Protocol TCP -LocalPort 80,443 -RemoteAddress LocalSubnet -Action Allow
+   ```
+
+On each PC:
+
+1. Point the name at the server. For a whole office, use a DNS record and a fixed server
+   address. For one PC, the `hosts` file is enough:
+
+   ```powershell
+   Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n192.168.0.10 clearance.company.internal"
+   ```
+
+2. Install `root.crt`, copied from the server:
+
+   ```powershell
+   certutil -addstore -f Root root.crt
+   ```
+
+3. Open <https://clearance.company.internal/login>.
 
 ## Reproduce the demo
 
@@ -182,7 +227,7 @@ OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` a
 | `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
 | `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
 | `POSTGRES_PASSWORD` | | Database password used by compose |
-| `CLEARANCE_HOST` | `localhost` | Name Caddy puts on the HTTPS certificate |
+| `CLEARANCE_HOST` | `localhost` | Names Caddy serves over HTTPS, separated by commas |
 
 - **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
   that returns another size fails the document with a clear reason.
