@@ -15,7 +15,7 @@ Runs on your machine with Ollama: Qwen3 8B for answers, local embeddings.
 ![Next.js](https://img.shields.io/badge/next.js-16-000000?logo=nextdotjs)
 ![PostgreSQL](https://img.shields.io/badge/postgres-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 
-[Getting started](#getting-started) · [Accounts](#accounts-and-groups) · [Operations](#operations) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
+[Screenshots](#screenshots) · [Getting started](#getting-started) · [Demo](#reproduce-the-demo) · [Accounts](#accounts-and-groups) · [Other PCs](#use-it-from-other-pcs) · [Operations](#operations) · [Configuration](#configuration) · [How it works](#how-it-works) · [Development](#development)
 
 </div>
 
@@ -36,6 +36,36 @@ writes the answers, and `bge-m3` builds the vectors. No AI vendor ever sees your
 questions, or answers, and sign-in uses local accounts, not an outside identity provider. The
 internet is used only to download the images and the models; after that, Clearance runs with no
 internet access.
+
+---
+
+## Screenshots
+
+<div align="center">
+<img src="assets/demo.gif" alt="The hr user gets a cited answer about salary bands; the analyst user asks the same question and gets not found" width="800">
+
+<em>Same question, two users: <code>hr</code> gets a cited answer, <code>analyst</code> gets "not found".</em>
+</div>
+
+| Cited answer and sources panel | Same question, another user |
+| :---: | :---: |
+| ![Cited answer with the source passage highlighted](assets/screenshots/cited-answer.png) | ![The analyst user gets not found](assets/screenshots/same-question-other-user.png) |
+
+| Follow-up question | Documents with access groups |
+| :---: | :---: |
+| ![A follow-up answered in context](assets/screenshots/follow-up.png) | ![Document list with groups and status](assets/screenshots/documents.png) |
+
+| Changing what a person can read | The documents `hr` can read |
+| :---: | :---: |
+| ![The Admin page with the access form open](assets/screenshots/edit-access.png) | ![A shorter document list, only what hr can read](assets/screenshots/documents-hr.png) |
+
+## Current limits
+
+- Scanned PDFs are not read, because OCR is not enabled.
+- A document's groups cannot be changed after upload. Delete it and upload it again.
+- A person's role cannot be changed after the invite.
+- Account changes and sign-ins are recorded in the database. Questions and document access are not.
+- Documents are not encrypted by Clearance: whoever administers the server can read them.
 
 ---
 
@@ -85,6 +115,25 @@ The last line it prints is the setup code. Open <https://localhost/activate>, ke
 
   To let other PCs in, see
   [Use it from other PCs](#use-it-from-other-pcs).
+
+## Reproduce the demo
+
+Optional. It needs the first director and a database without documents, so run it before uploading
+your own. To clear the demo later, use **Start over** in [Operations](#operations), which deletes
+everything.
+
+1. Load the demo documents:
+
+   ```powershell
+   docker compose -f deploy/docker-compose.yml exec api python -m app.admin seed-demo
+   ```
+
+   This also adds the director to the demo groups, so the director can read and delete every
+   demo document except the Acquisition Memo, which has no group on purpose.
+2. In `/admin`, invite `hr` with group `hr` and `analyst` with group `finance`. Activate each
+   key at `/activate`, with **Invited account**, in a private window.
+3. Ask "What is the salary band for a senior engineer?" as `hr` (cited answer) and as
+   `analyst` ("not found").
 
 ## Accounts and groups
 
@@ -163,6 +212,8 @@ On each PC:
 
 3. Open <https://clearance.company.internal/login>.
 
+---
+
 ## Operations
 
 Run these from the repository root.
@@ -215,57 +266,38 @@ docker compose -f deploy/docker-compose.yml --profile local down
 docker volume rm clearance_pgdata
 ```
 
-### Current limits
+## Configuration
 
-- Scanned PDFs are not read, because OCR is not enabled.
-- A document's groups cannot be changed after upload. Delete it and upload it again.
-- A person's role cannot be changed after the invite.
-- Account changes and sign-ins are recorded in the database. Questions and document access are not.
-- Documents are not encrypted by Clearance: whoever administers the server can read them.
+Everything is set in `deploy/.env`. [`deploy/.env.example`](deploy/.env.example) documents each
+variable. Answers and embeddings run on local models only. Ollama is the tested runtime; another
+OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` and
+`EMBEDDING_BASE_URL`.
 
-## Reproduce the demo
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `LLM_MODEL` | `qwen3:8b` | Model that writes the answers |
+| `LLM_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
+| `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
+| `EMBEDDING_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
+| `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
+| `POSTGRES_PASSWORD` | | Database password, set before the first start; letters and numbers only |
+| `CLEARANCE_HOST` | `localhost` | Names Caddy serves over HTTPS, separated by commas |
 
-1. Create the first director, as in [Getting started](#getting-started):
+- **Changing the answer model.** Only the two default models are downloaded for you. Download
+  another one, set `LLM_MODEL` in `deploy/.env`, and run the start command again:
 
-   ```powershell
-   docker compose -f deploy/docker-compose.yml exec api python -m app.admin setup
-   ```
+  ```powershell
+  docker compose -f deploy/docker-compose.yml exec ollama ollama pull <model>
+  ```
 
-   Then open `/activate` with the code. The next step needs a database without documents.
-2. Load the demo documents:
+- **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
+  that returns another size fails the document with a clear reason.
+- **Changing the embedding model.** Download it the same way and set `EMBEDDING_MODEL`. Questions are refused (and `/api/health` reports
+  `index_ready: false`) until the stored passages are embedded again:
 
-   ```powershell
-   docker compose -f deploy/docker-compose.yml exec api python -m app.admin seed-demo
-   ```
-
-   This also adds the director to the demo groups, so the director can read and delete every
-   demo document except the Acquisition Memo, which has no group on purpose.
-3. In `/admin`, invite `hr` with group `hr` and `analyst` with group `finance`. Activate each
-   key at `/activate`, with **Invited account**, in a private window.
-4. Ask "What is the salary band for a senior engineer?" as `hr` (cited answer) and as
-   `analyst` ("not found").
-
----
-
-## Screenshots
-
-<div align="center">
-<img src="assets/demo.gif" alt="The hr user gets a cited answer about salary bands; the analyst user asks the same question and gets not found" width="800">
-
-<em>Same question, two users: <code>hr</code> gets a cited answer, <code>analyst</code> gets "not found".</em>
-</div>
-
-| Cited answer and sources panel | Same question, another user |
-| :---: | :---: |
-| ![Cited answer with the source passage highlighted](assets/screenshots/cited-answer.png) | ![The analyst user gets not found](assets/screenshots/same-question-other-user.png) |
-
-| Follow-up question | Documents with access groups |
-| :---: | :---: |
-| ![A follow-up answered in context](assets/screenshots/follow-up.png) | ![Document list with groups and status](assets/screenshots/documents.png) |
-
-| Changing what a person can read | The documents `hr` can read |
-| :---: | :---: |
-| ![The Admin page with the access form open](assets/screenshots/edit-access.png) | ![A shorter document list, only what hr can read](assets/screenshots/documents-hr.png) |
+  ```powershell
+  docker compose -f deploy/docker-compose.yml exec api python -m app.reindex
+  ```
 
 ---
 
@@ -365,41 +397,6 @@ Search runs first, under the user's groups. The model only sees passages that se
    - **Close enough.** Qwen3 8B receives the question and the allowed passages, numbered `[1]` through `[8]`, and streams the answer. The API drops any citation that was not in that set. The sources panel opens the exact passage, with its heading and page.
 
 Every new question searches again with the user's current groups, so access removed since the last answer takes effect immediately. Earlier answers are never reused as search context, so a revoked document cannot re-enter the model through history.
-
----
-
-## Configuration
-
-Everything is set in `deploy/.env`. [`deploy/.env.example`](deploy/.env.example) documents each
-variable. Answers and embeddings run on local models only. Ollama is the tested runtime; another
-OpenAI-compatible server inside your network can be set through `LLM_BASE_URL` and
-`EMBEDDING_BASE_URL`.
-
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `LLM_MODEL` | `qwen3:8b` | Model that writes the answers |
-| `LLM_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
-| `EMBEDDING_MODEL` | `bge-m3` | Must output 1024 dimensions |
-| `EMBEDDING_BASE_URL` | preset | Ollama URL inside compose; leave empty unless you override it |
-| `RETRIEVAL_MIN_SIMILARITY` | `0.45` | Below it, the answer is "not found" |
-| `POSTGRES_PASSWORD` | | Database password, set before the first start; letters and numbers only |
-| `CLEARANCE_HOST` | `localhost` | Names Caddy serves over HTTPS, separated by commas |
-
-- **Changing the answer model.** Only the two default models are downloaded for you. Download
-  another one, set `LLM_MODEL` in `deploy/.env`, and run the start command again:
-
-  ```powershell
-  docker compose -f deploy/docker-compose.yml exec ollama ollama pull <model>
-  ```
-
-- **Embeddings.** `bge-m3` writes 1024-dimension vectors, the size stored in the index. A model
-  that returns another size fails the document with a clear reason.
-- **Changing the embedding model.** Download it the same way and set `EMBEDDING_MODEL`. Questions are refused (and `/api/health` reports
-  `index_ready: false`) until the stored passages are embedded again:
-
-  ```powershell
-  docker compose -f deploy/docker-compose.yml exec api python -m app.reindex
-  ```
 
 ---
 
