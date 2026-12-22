@@ -1,4 +1,5 @@
 .env
+deploy/.local-accounts
 .venv/
 __pycache__/
 node_modules/
