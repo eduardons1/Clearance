@@ -15,7 +15,7 @@ Runs on your machine with Ollama: Qwen3 8B for answers, local embeddings.
 ![Next.js](https://img.shields.io/badge/next.js-16-000000?logo=nextdotjs)
 ![PostgreSQL](https://img.shields.io/badge/postgres-17%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
 
-[Getting started](#getting-started) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development) · [Roadmap](#roadmap)
+[Getting started](#getting-started) · [Screenshots](#screenshots) · [How it works](#how-it-works) · [Configuration](#configuration) · [Development](#development)
 
 </div>
 
@@ -258,25 +258,6 @@ cd frontend; pnpm exec playwright test        # against compose at https://local
 
 CI runs ruff, pyright and pytest (including the leak suite) for the backend, and tsc and the
 production build for the frontend. The end-to-end test runs locally until CI has model access.
-
----
-
-## Roadmap
-
-One check remains on the local demo: unanswered questions return "not found", a Portuguese
-question over an English document gets a cited Portuguese answer, and a 50-page text document
-becomes `ready` within two minutes. After that, the product work is:
-
-1. **Company network.** HTTPS is in the compose stack. What remains is using Clearance from
-   another PC on the office network, and a verified run with the internet unplugged.
-2. **Measure retrieval.** Add a golden set, recall@5 / recall@10 / MRR, a reranker, and a
-   calibrated "not found" threshold. Publish the numbers.
-3. **Real sources.** More document sources, a job queue for ingestion, and OCR for scanned PDFs.
-4. **Agents and audit.** MCP server, query log, document-access audit, and an admin view of
-   access.
-
-Models stay local and accounts stay in Clearance through every step. The permission filter in SQL
-stays the same; only the document sources change.
 
 ---
 
